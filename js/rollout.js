@@ -109,7 +109,7 @@ function rollEngine(NBR,TT,PW,SP){ /* NBR = 이웃 칸 목록(NB), TT = 트리�
   return -1}
  return(st,layouts)=>decide({st,layouts})}
 
-/* 가중치(pw)별 계산기: pw가 없으면 균등. 보통 prior.js의 PF를 넘김. PF가 시트 값으로 바뀌면 새 계산기·새 워커를 만듦 */
+/* 가중치(pw)별 계산기: pw가 없으면 균등. 보통 prior.js의 PF를 넘김. 가중치가 바뀌면(✕ 쌍별 PF 등) 새 계산기·새 워커를 만들고 옛 것은 버림 */
 const rollEng=new Map();
 /* 간격 계수(prior.js의 PRIOR_SP)는 가중치(pw)를 넘길 때만 함께 씀: pw 없음 = 균등(간격 없음) */
 /* 계수 9개(모자라면 1로 채움: 예전 5·7·8개짜리 prior.js도 그대로 동작) + 기억 [κ, 기억한 당첨 세 칸...] */

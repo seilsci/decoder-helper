@@ -1,5 +1,5 @@
 function doGet(e){
-  /* ?a=prior : prior 시트의 칸별 당첨횟수(D)·판수(E)를 JSON으로 돌려줌 (decoder prior.js 자동 갱신용) */
+  /* ?a=prior : prior 시트의 칸별 당첨횟수(D)·판수(E)와 판 수(I3)를 JSON으로 돌려줌 (예전 prior.js 자동 갱신용. 지금 prior.js는 fitmodel.js가 만들어 저장소 안에서는 부르는 곳 없음) */
   if(e&&e.parameter&&e.parameter.a==='prior'){
     const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('prior');
     if(!sh) return ContentService.createTextOutput(JSON.stringify({error:'no prior tab'})).setMimeType(ContentService.MimeType.JSON);

@@ -1,5 +1,5 @@
-// OPEN4 생성: 지금 표(OPENX1~3)대로 세 번 누른 뒤의 네 번째 수를 2단 롤아웃으로 고름. 원래 설명: 2단 롤아웃으로 OPENX1~3 표 생성: 각 후보 칸 t에 대해 "t를 누른 뒤 지금 롤아웃 정책을 끝까지 따를 때"의 정확한 기대 클릭을 계산해 최소인 칸을 고름
-// node gen2.js 20,9  → 해당 ✕ 쌍만
+// OPENX4 표 생성: 지금 표(OPENX1~3)대로 세 번 누른 뒤의 네 번째 수를 2단 롤아웃으로 고름(각 후보 칸 t에 대해 "t를 누른 뒤 지금 롤아웃 정책을 끝까지 따를 때"의 정확한 기대 클릭이 최소인 칸)
+// node gen4.js x  → ✕ 쌍 x·41-x 하나만, 결과 JSON은 표준 출력(master.sh가 runpar.js로 쌍마다 불러 out4/g4.<x>.json에 저장). out2/g2.<x>.json 필요
 const fs=require('fs'),vm=require('vm');const D=require('path').join(__dirname,'../../js/');
 const P=require('./pol.js'),E=require('./eng.js');
 const ctx={location:{search:'?x=6'},console,Math,Date,Set,Map,Array,Uint8Array,Uint32Array,Int32Array,Float64Array,JSON,Error,Infinity,Promise,setTimeout};

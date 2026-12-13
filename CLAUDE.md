@@ -24,10 +24,10 @@ Asphalt Legends 디코더 이벤트 비공식 도구. https://seilsci.github.io/
 - 탭: data(학습 기보), log(판별 기록), prior(칸별·✕쌍별 통계)
 - log 열(appendRow 순서도 같음): A 날짜 B 기보 C 실제 클릭 D 추천대로면 E 국가 F 초 G 기기ID H IP해시 앞6 I 버전 J 시간대 K 언어 L 상태(ok/dup/bad:…)
 - I = 학습 판 수-APP_REV(네 자리. 갱신 때 0001, 화면·기록 코드를 고칠 때마다 +1). 비면 예전 페이지. 새 버전 평균 `=AVERAGE(FILTER(D2:D,IFERROR(VALUE(REGEXEXTRACT(I2:I,"^\d+"))>=481,FALSE)))`. A 형식 `mm/dd(ddd) hh:mm:ss`.
-- doPost: 10초 미만(REC_MIN_MS)·같은 기보 1분 안 중복 제외. doGet `?a=prior` = prior 시트 값.
+- 10초 미만 판은 화면(ui.js REC_MIN_MS)이 안 보냄, doPost는 같은 기보 1분 안 중복 제외. doGet `?a=prior` = prior 시트 값.
 
 ## 지금
-- 1107판 학습 모델(11/25, 버전 1107-0001). 실제 기대값(D) 약 9.3, 백테스트 값은 상대 비교만. 모델 식은 notes/01.
+- 1107판 학습 모델(11/25), 지금 버전 1107-0002(12/13 화면 고침으로 +1). 실제 기대값(D) 약 9.3, 백테스트 값은 상대 비교만. 모델 식은 notes/01.
 - 탈락 시험은 notes/02 확인 뒤 다시 하지 않음(다음 시즌 예외). 갱신은 master.sh(notes/03). 새 페이지엔 화면 오류 상자.
 
 ## 기록 보관

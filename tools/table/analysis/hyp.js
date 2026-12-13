@@ -42,7 +42,7 @@ const BASE=['d1','d2','d3','side1'];
 // 특징 표 계산 (쌍별)
 function table(names,offset){return PAIRS.map((x,p)=>{const L=LP[p],nf=names.length,M=new Float64Array(L.length*nf),O=offset?new Float64Array(L.length):null;
  for(let i=0;i<L.length;i++){const t=T[L[i]];names.forEach((f,j)=>M[i*nf+j]=F[f](t,x));if(O)O[i]=offset(t,x)}return{M,O}})}
-// 적합: m = {names, pairU(LAM2 또는 0), offset}
+// 적합: m = {names, pairU(✕ 쌍별 칸 가중치 v의 벌점 세기, 3·10·30 등, 없거나 0이면 v 안 씀), offset}
 function fit(games,m,TB){const nf=m.names.length,np=PAIRS.length,P=m.pairU?1:0;
  const cnt=new Float64Array(np),obsU=new Float64Array(42),obsF=new Float64Array(nf),obsV=PAIRS.map(()=>new Float64Array(42));let obsO=0;
  for(const g of games){cnt[g.p]++;const pos=POS[g.p][g.y];for(const i of T[g.y]){obsU[i]++;obsV[g.p][i]++}for(let j=0;j<nf;j++)obsF[j]+=TB[g.p].M[pos*nf+j];if(TB[g.p].O)obsO+=TB[g.p].O[pos]}

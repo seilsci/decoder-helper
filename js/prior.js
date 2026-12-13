@@ -1,6 +1,6 @@
 /* prior.js — 당첨 칸 빈도(사전 확률). PF·PRIOR_SP는 롤아웃 추천(rollout.js), 칸 확률 표시(analyze), 시작 표(OPENX1~13)에 쓰임.
-   index.html에서 algorithm.js 바로 다음, ui.js 앞에 <script src="js/prior.js"></script> 한 줄 추가.
-   기존 파일은 수정하지 않고, 여기서 openRec을 덮어써 가중치 시작 표를 쓰게 한다. */
+   index.html에서 rollout.js 다음, ui.js 앞에 불러옴(tables.js·algorithm.js 뒤여야 함).
+   algorithm.js는 고치지 않고, 여기서 openRec을 덮어써 가중치 시작 표를 쓰게 한다. */
 
 /* 칸별 당첨 횟수 / 그 칸이 ✕가 아니었던 판 수 (칸 번호 0~41, 행 우선, 참고·평가용) (현재 1107판) */
 const PRIOR_CNT=[85,73,81,49,40,58,93,95,63,91,97,43,53,40,105,104,96,86,127,84,35,55,47,121,99,87,117,107,40,51,43,129,117,84,80,80,82,56,59,53,109,107];
@@ -34,7 +34,7 @@ const ZONEOF=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>{const x=r%
 /* 칸 번호 세 구역: 줄마다 칸 번호(0부터) × 3 ÷ 그 줄의 칸 수를 내림 → 8칸 줄 000 111 22, 9칸 줄 000 111 222 (좌우 비대칭) */
 const ROWOF=[8,9,8,9,8].flatMap((n,r)=>Array(n).fill(r));
 const ZONEIOF=[8,9,8,9,8].flatMap(n=>Array.from({length:n},(_,c)=>Math.floor(c*3/n)));
-/* 기억 없이 계산한 배치 가중치: 칸 가중치 곱 × 간격 계수 × 좌우 한쪽 계수 × 세 구역 계수 */
+/* 기억 없이 계산한 배치 가중치: 칸 가중치 곱 × 간격 계수 × 좌우 한쪽 계수 × 세 구역 계수 × 칸 번호 세 구역 계수 × 세 줄 다름 계수 */
 function triW0(t){const[a,b,c]=t,sp=PRIOR_SP.length>3&&!((SIDEOF[a]<0||SIDEOF[b]<0||SIDEOF[c]<0)&&(SIDEOF[a]>0||SIDEOF[b]>0||SIDEOF[c]>0))?PRIOR_SP[3]:1;
  const zp=PRIOR_SP.length>4&&ZONEOF[a]!==ZONEOF[b]&&ZONEOF[a]!==ZONEOF[c]&&ZONEOF[b]!==ZONEOF[c]?PRIOR_SP[4]:1;
  const z3=ZONEIOF[a]!==ZONEIOF[b]&&ZONEIOF[a]!==ZONEIOF[c]&&ZONEIOF[b]!==ZONEIOF[c],zi=PRIOR_SP.length>7&&z3?PRIOR_SP[7]:1;

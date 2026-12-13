@@ -1,6 +1,6 @@
-// x=6 모드 비교: node simx.js <A|B|U> <start> <count>
-//  A = 기존 x=6 (0.7 가중치 휴리스틱, 완전탐색 없음) / B = 롤아웃 + 같은 0.7 가중치(PF) / U = 롤아웃 균등(참고용)
-// 판 생성: ✕ = 실제 기록(records.json xw)의 쌍별 빈도, 당첨 3칸 = 실제 칸별 당첨률(당첨 횟수/노출 판 수)의 곱에 비례
+// simx.js에 모델 분포 판 생성을 더한 것: node simx2.js <C|A|B|U> <start> <count>  (D=<js 폴더>/로 다른 버전 js, 정답 분포는 항상 저장소의 js)
+//  C = 지금 화면(시작 표 openRec, 없으면 deepRec) / A = 시작 표 없이 deepRec(확정 칸 → 롤아웃 + 모델 가중치 PF) / B = 확정 칸 아니면 롤아웃 + PF(✕ 쌍별 보정 없음) / U = 확정 칸 아니면 롤아웃 균등(참고용) / E = 예전 실험(exPrep·exSeq가 지금 js에 없어 실행 안 됨)
+// 판 생성: ✕ = 실제 기록(records.json xw)의 쌍별 빈도, 당첨 3칸 = YMODE m이면 모델(triW × ✕ 쌍별 칸 가중치 PRIOR_XW)에 비례, 아니면 simx.js와 같음(rate·u·pf)
 const fs=require('fs'),vm=require('vm');const D=process.env.D||require('path').resolve(__dirname,'../../../js')+'/';
 const ctx={console,Math,Date,Set,Map,Array,Uint8Array,Uint32Array,Int32Array,Float64Array,JSON,Error,Infinity,Promise,setTimeout,location:{search:'?x=6'}};
 vm.createContext(ctx);for(const f of['tables.js','algorithm.js','rollout.js','prior.js'])vm.runInContext(fs.readFileSync(D+f,'utf8'),ctx,{filename:f});

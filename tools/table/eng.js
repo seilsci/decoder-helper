@@ -1,5 +1,5 @@
 // 실험용 엔진: rollout.js의 rollEngine과 같은 계산 + (1) 기본 정책 점수 교체 (2) 평가 가중치 분리
-// makeEngine({PW, EW, score, topK, deep}) → {decide(st,ls), baseValueFromStart(x), policyExact}
+// makeEngine({PW, SP, score, topK, deep}) → {decide(st,L), baseExact(x,EW), memo, exactValue(st,L), qExact(st,L,t), baseCost(st,L)} (평가 가중치 EW는 baseExact에 따로 줌)
 const N=42,GIFTS=3;
 const ROWS=[8,9,8,9,8],C=[];ROWS.forEach((n,r)=>{for(let c=0;c<n;c++)C.push({r,x:r%2?c:c+.5})});
 const NB=C.map((a,i)=>C.map((_,j)=>j).filter(j=>{const b=C[j],dr=Math.abs(a.r-b.r),dx=Math.abs(a.x-b.x);return j!=i&&((dr==0&&dx==1)||(dr==1&&dx==.5))}));
