@@ -33,7 +33,7 @@ const SIDEOF=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>{const x=r%
 const ZONEOF=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>{const x=r%2?c:c+.5;return x<=2.5?0:x<5.5?1:2}));
 /* 칸 번호 세 구역: 줄마다 칸 번호(0부터) × 3 ÷ 그 줄의 칸 수를 내림 → 8칸 줄 000 111 22, 9칸 줄 000 111 222 (좌우 비대칭) */
 const ROWOF=[8,9,8,9,8].flatMap((n,r)=>Array(n).fill(r));
-const ZONEIOF=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>Math.floor(c*3/n)));
+const ZONEIOF=[8,9,8,9,8].flatMap(n=>Array.from({length:n},(_,c)=>Math.floor(c*3/n)));
 /* 기억 없이 계산한 배치 가중치: 칸 가중치 곱 × 간격 계수 × 좌우 한쪽 계수 × 세 구역 계수 */
 function triW0(t){const[a,b,c]=t,sp=PRIOR_SP.length>3&&!((SIDEOF[a]<0||SIDEOF[b]<0||SIDEOF[c]<0)&&(SIDEOF[a]>0||SIDEOF[b]>0||SIDEOF[c]>0))?PRIOR_SP[3]:1;
  const zp=PRIOR_SP.length>4&&ZONEOF[a]!==ZONEOF[b]&&ZONEOF[a]!==ZONEOF[c]&&ZONEOF[b]!==ZONEOF[c]?PRIOR_SP[4]:1;

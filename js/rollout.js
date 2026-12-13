@@ -23,7 +23,7 @@ function rollEngine(NBR,TT,PW,SP){ /* NBR = 이웃 칸 목록(NB), TT = 트리�
  const ZONE=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>{const x=r%2?c:c+.5;return x<=2.5?0:x<5.5?1:2}));
  const zdf=(a,b,c)=>SP&&SP.length>4&&ZONE[a]!==ZONE[b]&&ZONE[a]!==ZONE[c]&&ZONE[b]!==ZONE[c]?SP[4]:1;
  /* 칸 번호 세 구역 계수 SP[7]: 세 칸이 칸 번호 세 구역(칸 번호 × 3 ÷ 줄 칸 수 내림: 8칸 줄 000 111 22, 9칸 줄 000 111 222)에 한 칸씩이면 */
- const ZI=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>Math.floor(c*3/n)));
+ const ZI=[8,9,8,9,8].flatMap(n=>Array.from({length:n},(_,c)=>Math.floor(c*3/n)));
  const zif=(a,b,c)=>SP&&SP.length>7&&ZI[a]!==ZI[b]&&ZI[a]!==ZI[c]&&ZI[b]!==ZI[c]?SP[7]:1;
  /* 세 줄 다름 계수 SP[8]: 칸 번호 세 구역에 한 칸씩이면서 줄도 모두 다르면 */
  const RW=[8,9,8,9,8].flatMap((n,r)=>Array(n).fill(r));
