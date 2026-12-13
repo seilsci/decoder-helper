@@ -1,5 +1,5 @@
 // simx.js에 모델 분포 판 생성을 더한 것: node simx2.js <C|A|B|U> <start> <count>  (D=<js 폴더>/로 다른 버전 js, 정답 분포는 항상 저장소의 js)
-//  C = 지금 화면(시작 표 openRec, 없으면 deepRec) / A = 시작 표 없이 deepRec(확정 칸 → 롤아웃 + 모델 가중치 PF) / B = 확정 칸 아니면 롤아웃 + PF(✕ 쌍별 보정 없음) / U = 확정 칸 아니면 롤아웃 균등(참고용) / E = 예전 실험(exPrep·exSeq가 지금 js에 없어 실행 안 됨)
+//  C = 지금 화면(시작 표 openRec, 없으면 deepRec) / A = 시작 표 없이 deepRec(확정 칸 → 롤아웃 + 모델 가중치 PF) / B = 확정 칸 아니면 롤아웃 + PF(✕ 쌍별 보정 없음) / U = 확정 칸 아니면 롤아웃 균등(참고용)
 // 판 생성: ✕ = 실제 기록(records.json xw)의 쌍별 빈도, 당첨 3칸 = YMODE m이면 모델(triW × ✕ 쌍별 칸 가중치 PRIOR_XW)에 비례, 아니면 simx.js와 같음(rate·u·pf)
 const fs=require('fs'),vm=require('vm');const D=process.env.D||require('path').resolve(__dirname,'../../../js')+'/';
 const ctx={console,Math,Date,Set,Map,Array,Uint8Array,Uint32Array,Int32Array,Float64Array,JSON,Error,Infinity,Promise,setTimeout,location:{search:'?x=6'}};
@@ -17,7 +17,7 @@ var TRI={};function triFor(k){if(TRI[k])return TRI[k];const xs=PAIRS[k],ls=[],cu
  for(let q=0;q<T.length;q++){const t=T[q];if(t.some(i=>xs.includes(i)))continue;s+=YMODE=='m'?TRUTHW[q]*(TRUTHXW?TXF(k,t):1):RATE[t[0]]*RATE[t[1]]*RATE[t[2]];ls.push(t);cum.push(s)}return TRI[k]={ls,cum,s}}
 var decW=rollEngine(NB,T,PF),decU=rollEngine(NB,T,null),CACHE=new Map(),MV=[];
 function viaEngine(dec){const a=rollInput();return a?dec(a[0],a[1]):-1}
-var REC={C:()=>{const r=openRec();return r==null?deepRec():r},E:()=>{let r=openRec();if(r==null)r=deepRec();if(r>=0){const p=exPrep();const q=typeof p=='number'?p:exSeq(p);if(q>=0)r=q}return r},A:()=>deepRec(),B:()=>{const s=sureRec();return s>=0?s:viaEngine(decW)},U:()=>{const s=sureRec();return s>=0?s:viaEngine(decU)}};
+var REC={C:()=>{const r=openRec();return r==null?deepRec():r},A:()=>deepRec(),B:()=>{const s=sureRec();return s>=0?s:viaEngine(decW)},U:()=>{const s=sureRec();return s>=0?s:viaEngine(decU)}};
 function game(g,variant){
  let s=(g*2654435761+12345)>>>0;const rnd=n=>{s=(Math.imul(s,1103515245)+12345)>>>0;return (s>>>8)%n};
  let r=rnd(XN),k=0;while(r>=XW[k]){r-=XW[k];k++}
