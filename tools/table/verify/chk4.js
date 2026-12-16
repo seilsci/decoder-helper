@@ -1,4 +1,5 @@
 // 앱 코드(openRec 덮어쓰기 포함)가 OPENX4의 모든 상태에서 표 값을 돌려주는지 확인
+// 쓰는 법: node tools/table/verify/chk4.js (약 4초) → miss 0·bad 0이면 통과(2026-12-17 hit 308). checkall.js가 chkK·chk5와 함께 부름(verify/README.md 2)
 const fs=require('fs'),vm=require('vm');const D=require('path').resolve(__dirname,'../../../js')+'/';
 const ctx={location:{search:'?x=6'},console,Math,Date,Set,Map,Array,Uint8Array,Uint32Array,Int32Array,Float64Array,JSON,Error,Infinity,Promise,setTimeout};
 vm.createContext(ctx);for(const f of['tables.js','algorithm.js','rollout.js','prior.js'])vm.runInContext(fs.readFileSync(D+f,'utf8'),ctx,{filename:f});
