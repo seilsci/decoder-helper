@@ -1,7 +1,19 @@
 /* 화면 / 입력 — 상태(S), 기록 전송(track), 이어하기(저장·복원), 언어 선택창, 그리기(render), 탭·버튼 처리. 맨 끝에서 저장된 판을 복원한 뒤 render()로 시작 */
 /* 언어 검색용 국가 코드: lang.js의 LC와 lang2.js의 LC2를 합쳐서 사용 (언어코드 -> [ISO alpha-2, alpha-3, 숫자]). 언어를 추가할 때는 lang.js / lang2.js 쪽에 넣음 */
 const LCODES=(typeof LC!=='undefined')?LC:{}; /* 국가 코드는 lang.js의 LC를 그대로 사용 */
-if(typeof LC2!=='undefined')for(const k in LC2)LCODES[k]=[...new Set((LCODES[k]||[]).concat(LC2[k]))]; /* lang2.js가 이미 이어 붙였어도 중복 없이 */
+const mergeLC2=()=>{if(typeof LC2!=='undefined')for(const k in LC2)LCODES[k]=[...new Set((LCODES[k]||[]).concat(LC2[k]))]}; /* lang2.js가 이미 이어 붙였어도 중복 없이 */
+mergeLC2();
+/* 추가 언어(lang2.js, 약 240KB)는 첫 화면을 막지 않도록 화면이 뜬 뒤에 불러옴. 저장된 언어·브라우저 언어가 추가 언어일 수 있을 때만 먼저 받고 시작(needL2), 언어 선택 창은 받는 즉시 목록을 다시 채움 */
+let L2=0; /* 0 안 받음 · 1 받는 중 · 2 받음 */
+const L2cb=[];
+function loadL2(cb){
+ if(cb)L2cb.push(cb);
+ if(L2===2){L2cb.splice(0).forEach(f=>f());return}
+ if(L2===1)return;
+ L2=1;const s=document.createElement('script');s.src='js/lang2.js';
+ s.onload=()=>{L2=2;mergeLC2();L2cb.splice(0).forEach(f=>{try{f()}catch(e){console.error(e)}})};
+ s.onerror=()=>{L2=0;L2cb.splice(0).forEach(f=>{try{f()}catch(e){console.error(e)}})}; /* 못 받아도 시작은 함(다음에 언어 창을 열 때 다시 시도) */
+ document.head.appendChild(s)}
 const LRTL=['ar','he','fa','prs','ps','ug','yi','ckb','sd','ur','dv']; /* 오른쪽→왼쪽 언어: 안내 메시지·하단 카운트 방향 */
 const LBRK=s=>s.replace(/([。།។။])\s*(?=\S)|([.।։።۔])\s+(?=\S)/g,(m,a,b)=>(a||b)+'<br>'); /* 문장 끝 부호: . 。 । ։ ። ། ។ ။ ۔  (공백 없이 이어지는 3.5 같은 숫자는 끊지 않도록 . । ։ ። ۔ 는 뒤에 공백이 있을 때만) */
 const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가 언어는 2페이지부터 */
@@ -9,7 +21,7 @@ const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가
 const REC_URL='https://script.google.com/macros/s/AKfycbw_6H2IjYti4RM224PFnpQDknAGaF9g0Rjkel9GvOr---5WEJZzPMIOpIhhqGJShp1QqA/exec';
 const REC_MIN_MS=10000;
 /* 기록에 함께 보내는 것: 사용 버전(학습 판 수-APP_REV), 기기 ID(이 브라우저에 저장한 무작위 6자), IP 코드(IP를 해시한 짧은 값, IP 원본은 보내지 않음) */
-const APP_REV='0002'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
+const APP_REV='0004'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
 const APP_VER=(typeof PRIOR_EXPO!=='undefined'?Math.max(...PRIOR_EXPO):0)+'-'+APP_REV; /* 예: 1107-0002 (master.sh가 모델을 다시 맞추면 앞 숫자가 자동으로 바뀜) */
 const DEV_ID=(()=>{try{let v=localStorage.getItem('dh_dev');if(!v){v=Math.random().toString(36).slice(2,8);localStorage.setItem('dh_dev',v)}return v}catch(e){return ''}})();
 let IP_CODE='',CC='';
@@ -67,6 +79,11 @@ function load(){
  for(const k of [nl,nl.split('-')[0]])if(k&&L[k])return k;
  return L.en?'en':'ko'}
 function save(){try{localStorage.setItem('dh_lang',S.lang)}catch(e){}}
+function needL2(){ /* 시작 언어가 lang.js(기본 18개)에 없어 추가 언어일 수 있으면 true. lang2.js의 언어 코드는 모두 지역 없는 짧은 코드라서 load()와 같은 순서(저장된 언어 → 브라우저 언어의 전체 태그 → 앞부분)로 보면 됨 */
+ try{const v=localStorage.getItem('dh_lang');if(v)return !L[v]}catch(e){}
+ const nl=String((navigator.languages&&navigator.languages[0])||navigator.language||'').toLowerCase();
+ const c=[nl,nl.split('-')[0]].filter(Boolean);
+ return c.length>0&&!c.some(k=>L[k])}
 let S;
 function init(){S={lang:S?S.lang:load(),ov:false,q:'',pg:0,sh:[],mode:'setup',tool:'x',xs:new Set(),hs:new Set(),bs:new Set(),os:new Set(),fs:new Set(),obs:[],n0:0,rec:null,sel:null,t0:0,sent:''}}
 init();
@@ -244,7 +261,7 @@ function hint(){S.sel=null;S.rec=null;S.fb=false;S.sure=false;S.imp=null;S.busy=
  catch(e){console.error(e);S.rec=-1;wait=false} /* 계산 시작 중 예외가 나면 대기 상태를 풀어서 "계산 중"에서 멈추지 않게 함 */
  if(!wait){S.busy=false;render();track()}},40)}
 function act(a){
- if(a=='lang'){S.ov=true;S.q='';S.pg=0;ov.innerHTML=''}
+ if(a=='lang'){S.ov=true;S.q='';S.pg=0;ov.innerHTML='';loadL2(()=>{if(S.ov&&document.getElementById('lgb'))fillLg()})} /* 추가 언어가 아직 안 왔으면 받는 대로 목록을 다시 채움 */
  else if(a=='ovx')S.ov=false;
  else if(a.startsWith('pg:'))S.pg+=+a.slice(3);
  else if(a.startsWith('T:'))S.tool=a.slice(2);
@@ -290,4 +307,5 @@ async function updCheck(){
  try{const v=await serverVer();if(v&&v!==APP_VER){updTarget=v;updApply()}}catch(e){}}
 setTimeout(updCheck,3000);setInterval(updCheck,10*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck();else updApply()});
-boot();
+if(needL2())loadL2(()=>{S.lang=load();boot()}); /* 시작 언어가 추가 언어일 수 있으면 lang2.js를 먼저 받고 시작 */
+else{boot();setTimeout(()=>loadL2(),1500)} /* 아니면 바로 시작하고 추가 언어는 뒤에서 미리 받아 둠 */

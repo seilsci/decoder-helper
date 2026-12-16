@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><script>/* 화면 오류 상자: 화면 코드가 고장 났을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var m=String(ev.message||"");if(!m||m==="Script error.")return;var t="화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode("이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);});</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Unofficial Asphalt Legends Decoder event helper: tap the recommended tile to find the three answers in fewer clicks.">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Decoder Helper</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@700&display=swap" rel="stylesheet"></noscript><link rel="stylesheet" href="style.css">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="44adabee-49c9-4046-9626-1d9ad1577cbc"></script></head><body><main>
 <header><h1 id="ti"></h1><div style="display:flex;align-items:center;gap:8px"><button data-a="lang" id="lg"></button></div></header>
 <svg id="bd" viewBox="0 0 360 186"></svg>
@@ -14,7 +15,6 @@
 </main>
 <div id="ov" data-a="ovx" hidden></div>
 <script src="js/lang.js"></script>
-<script src="js/lang2.js"></script>
 <script src="js/tables.js"></script>
 <script src="js/algorithm.js"></script>
 <script src="js/rollout.js"></script>
