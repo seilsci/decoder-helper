@@ -1,3 +1,4 @@
+// ✕ 쌍별 칸 보정이 필요한지: node tools/table/pairchk.js → 쌍마다 모델 대비 χ²(칸 수 40을 크게 넘을 때만 의심, notes/08)
 const fs=require('fs'),vm=require('vm');const path=require('path'),D=path.resolve(__dirname,'../../js')+'/'; // ✕ 쌍별 당첨 횟수가 현재 모델 예측과 표본 오차 수준으로 맞는지 보는 검사: node tools/table/pairchk.js (칸별 χ² ≈ 칸 수 40이면 보정 필요 없음, 크게 넘으면 그 쌍 보정 시험)
 const ctx={console,Math,Date,Set,Map,Array,Uint8Array,Uint32Array,Int32Array,Float64Array,JSON,Error,Infinity,Promise,setTimeout,location:{search:''}};
 vm.createContext(ctx);for(const f of['tables.js','algorithm.js','rollout.js','prior.js'])vm.runInContext(fs.readFileSync(D+f,'utf8'),ctx,{filename:f});

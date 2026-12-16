@@ -1,3 +1,5 @@
+// 화면 시험(verify/README 3번): 실제 화면(index.html)에서 simx.js가 만든 판(out/<SIMF>.0·1.json)을 차례로 눌러, 클릭 수가 시뮬레이션과 같은지·화면 오류가 없는지 봄. 화면 코드를 고친 뒤 매번
+// 사용: simx.js C 0 25 > out/tNC.0.json, simx.js C 25 5 > out/tNC.1.json 뒤 SIMF=tNC node tools/table/verify/ui_plain.js 25 → matchSim 25/25, errs [] (뒤에 off를 붙이면 끝판 전수 탐색을 끔)
 const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()=='error'&&!/ERR_TUNNEL|Failed to load resource|URL scheme "file" is not supported/.test(m.text()))errs.push(m.text())});
 await p.goto(require('url').pathToFileURL(require('path').resolve(__dirname,'../../../index.html')).href);await p.waitForTimeout(800);
