@@ -1,5 +1,7 @@
 // 4b 백테스트 확장: node bt.js [판 수=20000] [묶음=1250]
 //  verify/simx2.js C 를 YMODE=m(현재 모델 분포)·u(균등) 각각, 이전 main js(../verify/out/old/js/) vs 지금 js(저장소)로 같은 시드 실행
+//  이전 main js는 verify/checkall.js가 풀어 둠. 따로 돌릴 땐 저장소 맨 위에서 먼저:
+//    mkdir -p tools/table/verify/out/old && git archive origin/main js | tar -x -C tools/table/verify/out/old
 //  결과 묶음: out/bt/<모드>.<old|new>.<시작>.json  (이미 있으면 건너뜀) → 모두 끝나면 요약을 out/bt/summary.json과 표준 출력으로
 //  동시 실행 수: JOBS (기본 CPU 스레드 수 − 2)
 const fs=require('fs'),path=require('path'),os=require('os'),{spawn}=require('child_process');
