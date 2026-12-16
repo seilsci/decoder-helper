@@ -6,8 +6,13 @@ const H=require('./hyp.js');const{G,N,T,TK,LP,POS,PAIRS,BASE,C}=H;
 const NM=process.env.NAMES?process.env.NAMES.split(','):BASE,m={names:NM},TB=H.table(NM),par=H.fit(G,m,TB);
 const cellAt=new Map(C.map((c,i)=>[c.r+','+c.x,i]));const lrm=i=>cellAt.get(C[i].r+','+(8-C[i].x)),ptm=i=>41-i;
 const keyOf=(t,f)=>TK.get(t.map(f).sort((a,b)=>a-b).join(','));
-function stats(gs){let lr=0,pt=0,two=0,same=0;for(let i=0;i<gs.length;i++)for(let j=i+1;j<gs.length;j++){const a=gs[i].y,b=gs[j].y;if(a===b){same++;continue}
- if(keyOf(T[a],lrm)===b)lr++;if(keyOf(T[a],ptm)===b)pt++;const s=T[a].filter(v=>T[b].includes(v)).length;if(s===2)two++}return{same,lr,pt,two}}
+// 판 쌍 세기(같은 판·좌우 거울·점대칭·2칸만 겹침): 판끼리 다 비교하면 판 수²×시뮬 2000번이라 1000판이 넘자 20분 넘게 걸림
+//  → 당첨 칸 묶음별 판 수로 셈(같은 결과, 2026-12-17 옛 방식과 실제·무작위 판으로 대조)
+const LRK=T.map(t=>keyOf(t,lrm)),PTK=T.map(t=>keyOf(t,ptm)),SUB=T.map(t=>{const[a,b,c]=[...t].sort((x,y)=>x-y);return[a*64+b,a*64+c,b*64+c]});
+function stats(gs){const cnt=new Map();for(const g of gs)cnt.set(g.y,(cnt.get(g.y)||0)+1);let same=0,lr=0,pt=0;const S=new Map(),Q=new Map();
+ for(const[y,c]of cnt){same+=c*(c-1)/2;const l=LRK[y];if(l!==undefined&&l>y)lr+=c*(cnt.get(l)||0);const p=PTK[y];if(p!==undefined&&p>y)pt+=c*(cnt.get(p)||0);
+  for(const s of SUB[y]){S.set(s,(S.get(s)||0)+c);Q.set(s,(Q.get(s)||0)+c*c)}}   // 2칸 묶음마다 판 수 합 S·제곱 합 Q → 서로 다른 판 쌍 (S²−Q)/2
+ let two=0;for(const[s,v]of S)two+=(v*v-Q.get(s))/2;return{same,lr,pt,two}}
 const real=stats(G);
 // 시간 순서 재등장
 const seen=new Set(),seenXY=new Set();let rep=0,repXY=0;const repIdx=[];for(const g of G){if(seen.has(g.y)){rep++;repIdx.push(g.n+1)}if(seenXY.has(g.p+':'+g.y))repXY++;seen.add(g.y);seenXY.add(g.p+':'+g.y)}
