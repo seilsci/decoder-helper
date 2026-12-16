@@ -12,7 +12,7 @@
 
 `tools/table/master.sh` 하나로 합니다(자세한 것은 README-PC.md).
 
-1. `fetch.js`: 시트 data 탭 A열 → `records.new.txt`. prior 탭 I3의 판 수와 다르면 멈춤. 지금 기록과 달라진 점을 보여 주고 y/n 확인 → `records.txt`
+1. `fetch.js`: 시트 data 탭 A열(기록 웹 앱에 키 DECODER_READ_KEY를 붙여 받음, notes/00 5) → `records.new.txt`. prior 탭 I3의 판 수와 다르면 멈춤. 지금 기록과 달라진 점을 보여 주고 y/n 확인 → `records.txt`
 2. `mkrec.js`: `verify/records.json`(칸별 집계 + 쌍별 판 수), `verify/kibo.txt`(기록 재생용) 다시 만듦
 3. `fitmodel.js --write`: 모델을 맞춰 `js/prior.js`에 씀 (칸별 집계는 records.txt에서 직접 계산, 시트의 I1/I2는 쓰지 않음)
 4. 모델·계산 코드가 지난 실행과 다르면(`run.stamp`) 지난 결과를 지우고 처음부터. 같으면 끝난 단계는 건너뜀

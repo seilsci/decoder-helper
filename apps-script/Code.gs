@@ -14,8 +14,31 @@ function doGet(e){
   return ContentService.createTextOutput('ok');
 }
 
+/* 읽기(저장소 도구 tools/table/fetch.js 전용): 본문 JSON {read:'records'|'log', key}
+   2026-12-17부터 시트 공유는 '제한됨'이고 시트 주소는 저장소에 없음(사용자 "시트 공유를 '나만'으로 바꾸고 키 방식으로") → 이 웹 앱(소유자 권한으로 실행)이 대신 읽어 줌.
+   키 = 스크립트 속성 READ_KEY(사용자가 넣음, 16자 이상, 값은 저장소·채팅에 없음). 키가 없거나 틀리면 {ok:false,error:'key'}만 돌려주고 log 탭엔 안 남김.
+   records = data 탭 A열 전체 + prior!I3(판 수), log = log 탭 전체(보이는 글자 그대로). 탭마다 범위 한 번에 읽음. */
+function readApi_(q){
+  const want=PropertiesService.getScriptProperties().getProperty('READ_KEY')||'';
+  if(want.length<16||!q||q.key!==want) return json_({ok:false,error:'key'});
+  const ss=SpreadsheetApp.getActiveSpreadsheet();
+  if(q.read==='records'){
+    const sh=ss.getSheetByName('data'),pr=ss.getSheetByName('prior');
+    if(!sh||!pr) return json_({ok:false,error:'no data/prior tab'});
+    const n=sh.getLastRow();
+    return json_({ok:true,a:n?sh.getRange(1,1,n,1).getDisplayValues().map(r=>r[0]):[],i3:pr.getRange('I3').getDisplayValue()});
+  }
+  if(q.read==='log'){
+    const lg=ss.getSheetByName('log');
+    return json_({ok:true,rows:lg&&lg.getLastRow()?lg.getDataRange().getDisplayValues():[]});
+  }
+  return json_({ok:false,error:'read'});
+}
+function json_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);}
+
 function doPost(e){
   const raw=(e&&e.postData&&e.postData.contents)||'';
+  if(raw.charAt(0)==='{'){let q=null;try{q=JSON.parse(raw)}catch(x){}return readApi_(q);}   /* 읽기 요청(기록 본문은 'x : …'로 시작해 겹치지 않음) */
   /* 본문 형식(사이트가 보내는 순서): 기보줄 [탭] 몇번만에 [탭] 몇초 [탭] 언어이름 [탭] 추천대로였다면 몇번 [탭] 사용 버전 [탭] 기기 ID [탭] IP 코드 [탭] 국가 [탭] 시간대 (옛 ui.js는 앞부분만 보내도 정상 처리) */
   const parts=raw.split('\t');
   const s=parts[0].trim();
