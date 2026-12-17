@@ -9,6 +9,7 @@ Asphalt Legends 디코더 이벤트 비공식 도구. https://seilsci.github.io/
 | 모델 식·학습 설정·버전별 기대값 | notes/01 |
 | 새 시험 전(이미 탈락한 것 확인) | notes/02 |
 | 표·모델 갱신(master.sh, 머지 기준, revert.js) | notes/03 |
+| 기록 받기→가설 시험→갱신→화면 확인 절차 | .claude/skills/decoder-update/SKILL.md (스킬, 자동으로 불림) |
 | 지켜볼 지표·다음 시즌·속도 | notes/04 |
 | 파일 구조·시트 log 열·버전 칸 I·평균 수식 | notes/07 |
 | **도구·쓰는 상황·사용법**(시트 받기·다시 풀기·구간/기기 분석·화면 속도·언어 시험, 막혔을 때) | **notes/08** |
