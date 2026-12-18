@@ -1,16 +1,5 @@
 function doGet(e){
-  /* ?a=prior : prior 시트의 칸별 당첨횟수(D)·판수(E)와 판 수(I3)를 JSON으로 돌려줌 (예전 prior.js 자동 갱신용. 지금 prior.js는 fitmodel.js가 만들어 저장소 안에서는 부르는 곳 없음) */
-  if(e&&e.parameter&&e.parameter.a==='prior'){
-    const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('prior');
-    if(!sh) return ContentService.createTextOutput(JSON.stringify({error:'no prior tab'})).setMimeType(ContentService.MimeType.JSON);
-    const v=sh.getRange('D2:E43').getValues(); /* 42칸: D=당첨횟수, E=판수 */
-    const out={
-      cnt:v.map(r=>r[0]),
-      ex:v.map(r=>r[1]),
-      n:sh.getRange('I3').getValue()
-    };
-    return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
-  }
+  /* 읽기는 doPost의 readApi_(키 필요)만. 옛 ?a=prior(키 없이 prior 표를 주던 것)는 2026-12-18에 지움(부르는 곳 없음) */
   return ContentService.createTextOutput('ok');
 }
 
