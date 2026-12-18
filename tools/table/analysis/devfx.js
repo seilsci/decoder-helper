@@ -36,7 +36,7 @@ const clkFile=arg('clicks',null);
 if(clkFile){const recFile=arg('records',path.join(__dirname,'..','records.txt')),last=+arg('last',276);
  const rec=fs.readFileSync(recFile,'utf8').split('\n').map(l=>l.trim()).filter(Boolean),D=fs.readFileSync(clkFile,'utf8').split('\n').filter(Boolean).map(Number);
  if(D.length!==rec.length){console.error('\n클릭 수 '+D.length+'개 ≠ 판 '+rec.length+'개');process.exit(1)}
- const off=rec.length-ok.length;let bad=0;for(let j=1;j<=last;j++)if(ok[ok.length-j].kibo!==rec[rec.length-j])bad++;
+ let bad=0;for(let j=1;j<=last;j++)if(ok[ok.length-j].kibo!==rec[rec.length-j])bad++;
  console.log('\n[B. 끝 '+last+'판의 기기 구성] log ok 행과 records 끝 '+last+'판 대조: 불일치 '+bad+(bad?' → 맞지 않아 건너뜀(log와 records가 같은 시점인지 확인)':' (일치)'));
  if(!bad){const Q=ok.slice(-last).map((g,i)=>({dev:g.dev||'(없음)',D:D[rec.length-last+i]})),m={};Q.forEach(g=>(m[g.dev]=m[g.dev]||[]).push(g.D));
   const arr=Object.entries(m).sort((a,b)=>b[1].length-a[1].length);console.log('  기기 '+arr.length+'개, 끝 '+last+'판 평균 '+mean(Q.map(g=>g.D)).toFixed(3)+' (기기 ID는 숨기고 판 수 순위로 표시)');

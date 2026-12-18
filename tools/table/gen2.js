@@ -12,7 +12,6 @@ function choose(){ // 앱 상태 → 2단 롤아웃 선택
  const s=ctx.sureRec();if(s>=0)return s;
  const [st,L]=ctx.rollInput();const cur=vm.runInContext("rollRec(PF)",ctx),dec=P.eng.decide(st,L);if(cur!==dec)throw new Error('decide mismatch '+cur+' '+dec);
  const cand=[];for(let i=0;i<42;i++)if(st[i]==='hidden')cand.push(i);
- const q1=new Map(cand.map(t=>[t,P.eng.baseCost?0:0]));
  // 후보 순서: 지금 선택 먼저, 나머지는 1단 값 순
  const one=t=>{let W=0,S=0;for(const g of P.split(st,L,t)){W+=g.w;S+=g.w*P.eng.baseCost(g.s,g.ls)}return 1+S/W};
  const ord=cand.map(t=>[t,t===cur?-1:one(t)]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);

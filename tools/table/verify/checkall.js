@@ -49,8 +49,7 @@ const timer=setInterval(tick,5000);
   .then(()=>run([js('verify/ui_plain.js'),'25'],{SIMF:'tNC'})).then(r=>{const j=lastJSON(r.so);
    R[3]={pass:!!j&&j.matchSim===25&&j.errs.length===0,msg:j?'matchSim '+j.matchSim+'/25, errs '+j.errs.length+(j.errs.length?' ('+j.errs[0]+')':''):'실행 오류: '+r.se.trim().split('\n').slice(-2).join(' ')}})
   :Promise.resolve(R[3]={pass:false,msg:'playwright 없음 — tools/table에서 npm install && npx playwright install chromium'});
- const kibo=d=>run([js('verify/kiboV.js')],{KF:'kibo.txt',...(d?{D:d}:{})}).then(r=>{const m=r.so.match(/avg\s+\S+\s+(\S+)\s*$/);return m?+m[1]:NaN});
- // 4a: 판별 클릭(kiboV 출력 3번째 칸)을 짝지어 비교 → 유의하게 나쁘지 않으면(z < 2) 통과. 출력은 out/kibo.old.txt, out/kibo.new.txt
+  // 4a: 판별 클릭(kiboV 출력 3번째 칸)을 짝지어 비교 → 유의하게 나쁘지 않으면(z < 2) 통과. 출력은 out/kibo.old.txt, out/kibo.new.txt
  const kiboG=(d,name)=>run([js('verify/kiboV.js')],{KF:'kibo.txt',...(d?{D:d}:{})},path.join(OUT,'kibo.'+name+'.txt')).then(r=>r.so.trim().split('\n').filter(l=>!l.startsWith('sum')).map(l=>+l.split('\t')[2]));
  const t4a=Promise.all([kiboG(OLDJS,'old'),kiboG(null,'new')]).then(([o,n])=>{if(!o.length||o.length!==n.length||o.some(isNaN)||n.some(isNaN)){R['4a']={pass:false,msg:'실행 오류'};return}
   const s=pz(o,n);R['4a']={pass:true,info:true,msg:'(참고) '+s.N+'판: 이전 '+s.avg(o).toFixed(3)+' → 새 '+s.avg(n).toFixed(3)+' (차이 '+(s.m>=0?'+':'')+s.m.toFixed(3)+' ± '+s.se.toFixed(3)+', z='+s.z.toFixed(2)+')'}});
