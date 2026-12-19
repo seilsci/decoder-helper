@@ -21,7 +21,7 @@ const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가
 const REC_URL='https://script.google.com/macros/s/AKfycbw_6H2IjYti4RM224PFnpQDknAGaF9g0Rjkel9GvOr---5WEJZzPMIOpIhhqGJShp1QqA/exec';
 const REC_MIN_MS=10000;
 /* 기록에 함께 보내는 것: 사용 버전(학습 판 수-APP_REV), 기기 ID(이 브라우저에 저장한 무작위 6자), IP 코드(IP를 해시한 짧은 값, IP 원본은 보내지 않음) */
-const APP_REV='0004'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
+const APP_REV='0005'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
 const APP_VER=(typeof PRIOR_EXPO!=='undefined'?Math.max(...PRIOR_EXPO):0)+'-'+APP_REV; /* 예: 1107-0002 (master.sh가 모델을 다시 맞추면 앞 숫자가 자동으로 바뀜) */
 const DEV_ID=(()=>{try{let v=localStorage.getItem('dh_dev');if(!v){v=Math.random().toString(36).slice(2,8);localStorage.setItem('dh_dev',v)}return v}catch(e){return ''}})();
 let IP_CODE='',CC='';
@@ -288,7 +288,9 @@ function boot(){ /* 저장된 판이 있으면 이어서 시작 (! 질문이 남
  try{restoreGame();render();if(S.mode=='play')go()}
  catch(e){console.error(e);try{localStorage.removeItem(SAVE_KEY)}catch(_){}const l=S.lang;init();S.lang=l;render()}}
 /* ── 새 버전 자동 적용: 서버의 prior.js·ui.js로 버전(APP_VER과 같은 방식)을 캐시 없이 확인 → 다르면 파일을 서버에서 다시 받아 브라우저 저장본을 덮어쓴 뒤 새로고침.
-   판 도중에는 하지 않음(판이 끝났거나 시작 전, 또는 화면이 가려졌을 때만). 같은 목표 버전으로는 한 번만 시도(서버 반영이 늦어도 무한 새로고침 없음) ── */
+   판 도중에는 하지 않음(판이 끝났거나 시작 전, 또는 화면이 가려졌을 때만). 판 도중에 찾으면 1.5초마다 보다가 판이 끝나자마자 바로(입력 칸에 치는 중이면 끝난 뒤)
+   (2026-12-19 사용자 "디코더는 게임을 진행중에는 자동 새로고침을 하지 않는 형태로" — 예전엔 판이 끝나도 화면을 가리거나 10분 뒤 확인까지 기다림).
+   같은 목표 버전으로는 한 번만 시도(서버 반영이 늦어도 무한 새로고침 없음) ── */
 const UPD_FILES=['./','index.html','js/lang.js','js/lang2.js','js/tables.js','js/algorithm.js','js/rollout.js','js/prior.js','js/ui.js'];
 let updTarget=null;
 async function serverVer(){
@@ -296,9 +298,11 @@ async function serverVer(){
  const[pj,uj]=await Promise.all([get('js/prior.js'),get('js/ui.js')]);
  const m=pj.match(/const PRIOR_EXPO=(\[[^\]]*\])/),r=uj.match(/const APP_REV='([^']*)'/);
  if(!m||!r)return null;return Math.max(...JSON.parse(m[1]))+'-'+r[1]}
-const updSafe=()=>document.visibilityState==='hidden'||!(S.mode==='play'&&S.obs.length>S.n0&&found().length<3);
+const updSafe=()=>document.visibilityState==='hidden'||!(S.mode==='play'&&S.obs.length>S.n0&&found().length<3)&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+let updW=0;
 async function updApply(){
- if(!updTarget||!updSafe())return;
+ if(!updTarget)return;
+ if(!updSafe()){if(!updW)updW=setInterval(()=>{if(updSafe()){clearInterval(updW);updW=0;updApply()}},1500);return}
  try{if(sessionStorage.getItem('dh_upd')===updTarget)return;sessionStorage.setItem('dh_upd',updTarget)}catch(e){}
  saveGame();
  try{await Promise.all(UPD_FILES.map(f=>fetch(f,{cache:'reload'}).catch(()=>{})))}catch(e){}
