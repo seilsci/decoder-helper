@@ -21,7 +21,7 @@ const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가
 const REC_URL='https://script.google.com/macros/s/AKfycbw_6H2IjYti4RM224PFnpQDknAGaF9g0Rjkel9GvOr---5WEJZzPMIOpIhhqGJShp1QqA/exec';
 const REC_MIN_MS=10000;
 /* 기록에 함께 보내는 것: 사용 버전(학습 판 수-APP_REV), 기기 ID(이 브라우저에 저장한 무작위 6자), IP 코드(IP를 해시한 짧은 값, IP 원본은 보내지 않음) */
-const APP_REV='0005'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
+const APP_REV='0006'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
 const APP_VER=(typeof PRIOR_EXPO!=='undefined'?Math.max(...PRIOR_EXPO):0)+'-'+APP_REV; /* 예: 1107-0002 (master.sh가 모델을 다시 맞추면 앞 숫자가 자동으로 바뀜) */
 const DEV_ID=(()=>{try{let v=localStorage.getItem('dh_dev');if(!v){v=Math.random().toString(36).slice(2,8);localStorage.setItem('dh_dev',v)}return v}catch(e){return ''}})();
 let IP_CODE='',CC='';
@@ -43,20 +43,24 @@ async function ccFetch(){
   const r=await fetch('https://api.ipify.org?format=json',{signal:ac.signal});const ip=(await r.json()).ip;if(!ip)return;
   setIP(await ipHash(ip))}catch(e){}})();
 const lab=i=>(C[i].r+1)+'-'+(C[i].c+1);
+let recN=0; /* 아직 보내는 중인 판 기록 수: 0이 아니면 새 버전으로 새로고침하지 않음(updSafe) */
 function track(){
- if(S.mode!=='play'||S.n0!==0||!S.t0||found().length<3||S.xs.size!==2)return;
+ if(S.mode!=='play'||S.n0!==0||!S.t0||S.xs.size!==2)return;
+ if(found().length<3){S.t1=0;return}
+ if(!S.t1)S.t1=Date.now(); /* 다 찾은 때: 그 뒤에 화면을 눌러도 걸린 시간이 늘지 않음(10초 미만 판이 나중에 보내지지 않게) */
  const X=[...S.xs].sort((a,b)=>a-b),Y=found().slice().sort((a,b)=>a-b);
  const line='x : '+X.map(lab).join(' ')+' y : '+Y.map(lab).join(' ');
- if(S.sent===line||Date.now()-S.t0<REC_MIN_MS)return;
- S.sent=line;
+ if(S.sent===line||S.t1-S.t0<REC_MIN_MS)return;
+ S.sent=line;recN++;
  const clicks=S.obs.filter(o=>'bhf'.includes(o.k)&&!o.manual).length-S.n0; /* 화면 하단 카운트와 같은 값 */
- const secs=Math.round((Date.now()-S.t0)/1000);
+ const secs=Math.round((S.t1-S.t0)/1000);
  const lang=String((L[S.lang]&&L[S.lang].lang)||S.lang).replace(/[\t\r\n]/g,' ');
  /* 추천대로만 눌렀다면 몇 번에 끝났는지(같은 x·당첨 칸으로 추천을 그대로 따라 다시 둠). 계산이 실패하면 빈 칸 */
  setTimeout(async()=>{let rc='';try{rc=recClicks(X,Y)}catch(e){console.error(e)}
   if(!CC)try{await Promise.race([ccFetch(),new Promise(r=>setTimeout(r,2500))])}catch(e){} /* 국가를 아직 못 받았으면 보내기 전에 한 번 더(최대 2.5초) */
   const body=line+'\t'+clicks+'\t'+secs+'\t'+lang+'\t'+rc+'\t'+APP_VER+'\t'+DEV_ID+'\t'+IP_CODE+'\t'+CC+'\t'+TZ;
-  try{fetch(REC_URL,{method:'POST',mode:'no-cors',body:body,keepalive:true})}catch(e){}
+  try{fetch(REC_URL,{method:'POST',mode:'no-cors',body:body,keepalive:true}).catch(()=>{})}catch(e){} /* 못 보내면 그 판 기록만 빠짐 */
+  recN--;
   if(typeof updTarget!=='undefined'&&updTarget)setTimeout(updApply,2500)},50);
 }
 /* 같은 x 두 칸과 당첨 세 칸으로, 처음부터 추천 칸만 눌렀을 때의 클릭 수 (화면 하단 카운트와 같은 셈). 지금 판 상태 S는 건드리지 않음 */
@@ -85,7 +89,7 @@ function needL2(){ /* 시작 언어가 lang.js(기본 18개)에 없어 추가 �
  const c=[nl,nl.split('-')[0]].filter(Boolean);
  return c.length>0&&!c.some(k=>L[k])}
 let S;
-function init(){S={lang:S?S.lang:load(),ov:false,q:'',pg:0,sh:[],mode:'setup',tool:'x',xs:new Set(),hs:new Set(),bs:new Set(),os:new Set(),fs:new Set(),obs:[],n0:0,rec:null,sel:null,t0:0,sent:''}}
+function init(){S={lang:S?S.lang:load(),ov:false,q:'',pg:0,sh:[],mode:'setup',tool:'x',xs:new Set(),hs:new Set(),bs:new Set(),os:new Set(),fs:new Set(),obs:[],n0:0,rec:null,sel:null,t0:0,t1:0,sent:''}}
 init();
 function go(){if(!pend().length)hint()}
 
@@ -288,7 +292,7 @@ function boot(){ /* 저장된 판이 있으면 이어서 시작 (! 질문이 남
  try{restoreGame();render();if(S.mode=='play')go()}
  catch(e){console.error(e);try{localStorage.removeItem(SAVE_KEY)}catch(_){}const l=S.lang;init();S.lang=l;render()}}
 /* ── 새 버전 자동 적용: 서버의 prior.js·ui.js로 버전(APP_VER과 같은 방식)을 캐시 없이 확인 → 다르면 파일을 서버에서 다시 받아 브라우저 저장본을 덮어쓴 뒤 새로고침.
-   판 도중에는 하지 않음(판이 끝났거나 시작 전, 또는 화면이 가려졌을 때만). 판 도중에 찾으면 1.5초마다 보다가 판이 끝나자마자 바로(입력 칸에 치는 중이면 끝난 뒤)
+   판 도중에는 하지 않음(판이 끝났거나 시작 전, 또는 화면이 가려졌을 때만. 끝난 판의 기록을 보내는 중이면 보낸 뒤). 판 도중에 찾으면 1.5초마다 보다가 판이 끝나자마자 바로(입력 칸에 치는 중이면 끝난 뒤)
    (2026-12-19 사용자 "디코더는 게임을 진행중에는 자동 새로고침을 하지 않는 형태로" — 예전엔 판이 끝나도 화면을 가리거나 10분 뒤 확인까지 기다림).
    같은 목표 버전으로는 한 번만 시도(서버 반영이 늦어도 무한 새로고침 없음) ── */
 const UPD_FILES=['./','index.html','js/lang.js','js/lang2.js','js/tables.js','js/algorithm.js','js/rollout.js','js/prior.js','js/ui.js'];
@@ -298,7 +302,7 @@ async function serverVer(){
  const[pj,uj]=await Promise.all([get('js/prior.js'),get('js/ui.js')]);
  const m=pj.match(/const PRIOR_EXPO=(\[[^\]]*\])/),r=uj.match(/const APP_REV='([^']*)'/);
  if(!m||!r)return null;return Math.max(...JSON.parse(m[1]))+'-'+r[1]}
-const updSafe=()=>document.visibilityState==='hidden'||!(S.mode==='play'&&S.obs.length>S.n0&&found().length<3)&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+const updSafe=()=>!recN&&(document.visibilityState==='hidden'||!(S.mode==='play'&&S.obs.length>S.n0&&found().length<3)&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)));
 let updW=0;
 async function updApply(){
  if(!updTarget)return;
