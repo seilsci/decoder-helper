@@ -78,6 +78,8 @@ function doPost(e){
     }
     sh.appendRow([s]);
     logTo('ok');
-  } finally { lock.releaseLock(); }
+  } finally {   /* 반영(flush)한 뒤에 풂: 먼저 풀면 바로 뒤에 온 같은 기보(탭 두 개)가 방금 적은 줄을 못 보고 두 번 적힘 */
+    try{ SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+  }
   return ContentService.createTextOutput('ok');
 }
