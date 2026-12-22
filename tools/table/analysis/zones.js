@@ -1,5 +1,5 @@
 // 1b·1d 보충: 가로 방향 퍼짐 특징 변형 비교 (기준 = 현재 모델) — node zones.js [records.txt]
-const H=require('./hyp.js');const{F,BASE,C,G,T}=H;
+const H=require('./hyp.js');const{F,BASE,C,G}=H;
 const X=i=>C[i].x;
 for(const b of[2,2.25,2.75,3,3.25]){const z=i=>X(i)<b?0:X(i)>8-b?2:1;F['z3_'+b]=t=>new Set(t.map(z)).size==3?1:0}
 F.xspan=t=>Math.max(...t.map(X))-Math.min(...t.map(X));

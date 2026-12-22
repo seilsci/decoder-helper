@@ -6,7 +6,6 @@ const ctx={location:{search:'?x=6'},console,Math,Date,Set,Map,Array,Uint8Array,U
 vm.createContext(ctx);for(const f of['tables.js','algorithm.js','rollout.js','prior.js'])vm.runInContext(fs.readFileSync(D+f,'utf8'),ctx,{filename:f});
 const appPF=vm.runInContext('PF',ctx);if(appPF.some((v,i)=>Math.abs(v-P.PF[i])>1e-12))throw new Error('PF mismatch');
 if(JSON.stringify(vm.runInContext('NB',ctx))!==JSON.stringify(E.NB))throw new Error('NB mismatch');
-const gl=st=>3-st.filter(s=>s==='gift').length;
 const LOG=[];let START=null;const OV=new Map();
 function choose(){ // 앱 상태 → 2단 롤아웃 선택
  const s=ctx.sureRec();if(s>=0)return s;

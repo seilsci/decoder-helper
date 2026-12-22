@@ -2,7 +2,7 @@
 //  - 시간 순서로 "이전에 나온 당첨 3칸이 다시 나옴" 판 수
 //  - 좌우 거울 / 점대칭으로 겹치는 판, 2칸만 겹치는 판: 실제 vs 모델 시뮬레이션
 //  - 기억 혼합 모델: P = (1-λ)·모델 + λ·(학습 판들의 당첨 3칸, ✕와 맞는 것만 균등) 의 3겹 교차검증 개선
-const H=require('./hyp.js');const{G,N,T,TK,LP,POS,PAIRS,BASE,C}=H;
+const H=require('./hyp.js');const{G,T,TK,LP,POS,PAIRS,BASE,C}=H;
 const NM=process.env.NAMES?process.env.NAMES.split(','):BASE,m={names:NM},TB=H.table(NM),par=H.fit(G,m,TB);
 const cellAt=new Map(C.map((c,i)=>[c.r+','+c.x,i]));const lrm=i=>cellAt.get(C[i].r+','+(8-C[i].x)),ptm=i=>41-i;
 const keyOf=(t,f)=>TK.get(t.map(f).sort((a,b)=>a-b).join(','));

@@ -1,4 +1,4 @@
-/* 알고리즘 — 보드 구조, 후보 계산, 확률 분석, 완전 탐색, 추천 로직 (화면 코드 없음) */
+/* 알고리즘 — 보드 구조, 후보 계산, 확률 분석, 추천 로직 (화면 코드 없음) */
 const R=[8,9,8,9,8],C=[];
 R.forEach((n,r)=>{for(let c=0;c<n;c++)C.push({r,c,x:r%2?c:c+.5})});
 const NB=C.map((a,i)=>C.map((b,j)=>j).filter(j=>{const b=C[j],dr=Math.abs(a.r-b.r),dx=Math.abs(a.x-b.x);return j!=i&&((dr==0&&dx==1)||(dr==1&&dx==.5))}));
@@ -96,36 +96,10 @@ function analyze(){
   if(rec<0)for(let x=0;x<42;x++){if(op.has(x))continue;
    const sc=2*ni[x]/N+1-(ni[x]**2+ex[x]**2+bl[x]**2)/(N*N);if(sc>best){best=sc;rec=x}}}
  return{N,p:wf&&W>0?pw.map((v,x)=>op.has(x)?0:ni[x]===N?1:v/W):ni.map(v=>N?v/N:0),rec}}
-const ADJ=new Uint8Array(1764);NB.forEach((l,x)=>l.forEach(a=>ADJ[x*42+a]=1));
-const lf=(n,k)=>n&&k?k+.6*Math.log2(n):0;
-function best(cf,F,op,k,d,K){
- const N=cf.length,ni=new Int32Array(42),ex=new Int32Array(42),bl=new Int32Array(42);
- for(const t of cf){const u=t.filter(i=>!F[i]);
-  for(let x=0;x<42;x++){if(op[x])continue;
-   if(t[0]==x||t[1]==x||t[2]==x)ni[x]++;
-   else{let n=0;for(const a of u)if(ADJ[x*42+a]){n=1;break}n?ex[x]++:bl[x]++}}}
- const v1=[];
- for(let x=0;x<42;x++)if(!op[x]&&N)v1.push([1+(ni[x]*lf(ni[x],k-1)+ex[x]*lf(ex[x],k)+bl[x]*lf(bl[x],k))/N,x]);
- v1.sort((a,b)=>a[0]-b[0]);
- if(d<=1||!v1.length)return v1.length?v1[0]:[0,-1];
- let bv=1e9,bx=-1;
- for(const[,x]of v1.slice(0,K)){
-  const gi=[],gh=[],gb=[];
-  for(const t of cf){if(t.includes(x))gi.push(t);else if(t.some(a=>!F[a]&&ADJ[x*42+a]))gh.push(t);else gb.push(t)}
-  let v=1;const o1=op.slice();o1[x]=1;
-  if(gi.length&&k>1){const F2=F.slice();F2[x]=1;v+=gi.length/N*best(gi,F2,o1,k-1,d-1,K)[0]}
-  if(gh.length)v+=gh.length/N*best(gh,F,o1,k,d-1,K)[0];
-  if(gb.length){const o2=o1.slice();NB[x].forEach(j=>o2[j]=1);v+=gb.length/N*best(gb,F,o2,k,d-1,K)[0]}
-  if(v<bv){bv=v;bx=x}}
- return[bv,bx]}
-function appChoice(cf,F,op,k){const N=cf.length;return(N>3000?best(cf,F,op,k,3,6):N>300?best(cf,F,op,k,4,6):best(cf,F,op,k,5,6))[1]}
 function deepRec(){
- const cf=cands(),F=new Uint8Array(42),op=new Uint8Array(42);
- found().forEach(i=>F[i]=1);opened().forEach(i=>op[i]=1);
- const k=3-found().length,N=cf.length;if(!N||!k)return -1;
+ const cf=cands();if(!cf.length||found().length>2)return -1;
  const s=sureRec(cf);if(s>=0)return s; /* 100% 칸 + 이웃 '!' → 먼저 추천 */
- if(typeof rollRec=='function')return rollRec(typeof PF!=='undefined'?PF:null); /* 롤아웃 추천(rollout.js), prior.js 가중치(PF)를 넣어 계산. rollout.js가 없을 때만 아래 기존 방식 */
- return appChoice(cf,F,op,k)}
+ return rollRec(typeof PF!=='undefined'?PF:null)} /* 롤아웃 추천(rollout.js)에 prior.js 가중치(PF)를 넣어 계산 */
 
 function state(i){
  if(S.xs.has(i))return'x';

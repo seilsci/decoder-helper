@@ -23,8 +23,8 @@ function run(args,env={},outFile){total++;return slot().then(()=>new Promise(res
  const ch=spawn(process.execPath,args,{cwd:ROOT,env:{...process.env,...env}});
  ch.stdout.on('data',d=>so+=d);ch.stderr.on('data',d=>se+=d);
  ch.on('close',code=>{done++;tick();free();if(outFile)fs.writeFileSync(outFile,so);res({code,so,se})})}))}
-// 판별 짝 비교: z = (새 − 이전) / 표준오차 (음수 = 새가 나음)
-const pz=(o,n)=>{const N=n.length,d=n.map((v,i)=>v-o[i]),m=d.reduce((a,b)=>a+b)/N,sd=Math.sqrt(d.reduce((a,b)=>a+(b-m)**2,0)/(N-1)),se=sd/Math.sqrt(N);return{N,m,se,z:m/se,avg:a=>a.reduce((x,y)=>x+y)/a.length}};
+// 판별 짝 비교: z = (새 − 이전) / 표준오차 (음수 = 새가 나음, 모두 똑같으면 0)
+const pz=(o,n)=>{const N=n.length,d=n.map((v,i)=>v-o[i]),m=d.reduce((a,b)=>a+b)/N,sd=Math.sqrt(d.reduce((a,b)=>a+(b-m)**2,0)/(N-1)),se=sd/Math.sqrt(N);return{N,m,se,z:m?m/se:0,avg:a=>a.reduce((x,y)=>x+y)/a.length}};
 const lastJSON=s=>{const l=s.trim().split('\n').reverse().find(x=>x.trim().startsWith('{'));try{return JSON.parse(l)}catch(e){return null}};
 const R={};let DIST=null;
 // 4b 백테스트 결과(판마다 클릭 수)를 클릭 수별 판 수 표로: 이전·새 나란히, 평균·표준편차와 누적 비율
