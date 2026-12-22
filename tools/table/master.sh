@@ -68,7 +68,7 @@ say "===== master.sh 시작 $(date '+%Y-%m-%d %H:%M') ====="
 # ── 1. 판 기록 받기 → 확인 → 모델 맞춤 ──
 if [ $FETCH = 1 ]; then
  node fetch.js; rc=$?
- if [ $rc = 2 ]; then say "멈춤: 시트 prior 탭 I3의 판 수와 data 탭 A열 줄 수가 다릅니다. 시트를 확인한 뒤 다시 실행하세요."; exit 2; fi
+ if [ $rc = 2 ]; then say "멈춤: 시트의 판 기록 수가 맞지 않습니다(바로 위 줄). 시트를 확인한 뒤 다시 실행하세요."; exit 2; fi
  [ $rc = 0 ] || { say "멈춤: 판 기록 받기 실패"; exit $rc; }
  if [ $YES = 0 ]; then
   ask "이 기록으로 records.txt를 바꾸고 모델을 다시 맞출까요? (y/n) " && ans=$REPLY || ans=n

@@ -2,7 +2,7 @@
 //   받는 곳: 기록 웹 앱(js/ui.js의 REC_URL)에 키를 붙여 POST {read:'records'} → data 탭 A열 전체(제목줄 없음) + prior!I3(판 수)
 //   2026-12-17부터 시트 공유 '제한됨', 시트 주소는 저장소에 두지 않음(사용자 "시트 공유를 '나만'으로 바꾸고 키 방식으로") — 웹 앱이 소유자 권한으로 대신 읽음
 //   키: 환경 변수 DECODER_READ_KEY(클라우드), 없으면 ~/decoder-read-key.txt(PC). Apps Script 스크립트 속성 READ_KEY와 같은 값(넣는 법 notes/00 5)
-//   종료 코드: 받은 줄 수가 I3와 다르면 2(아무것도 안 씀), 형식이 틀린 줄이 있으면 3, 키 없음·틀림·받기 실패는 1
+//   종료 코드: 받은 줄 수가 I3와 다르거나 0줄이면 2(아무것도 안 씀), 형식이 틀린 줄이 있으면 3, 키 없음·틀림·받기 실패는 1
 // node fetch.js --log 파일 — log 탭 전체를 CSV로 그 파일에 저장(분석용, analysis/devfx.js). 기기 ID·IP 해시가 들어 있으니 저장소 밖에 두고 쓴 뒤 지울 것
 // 허용 주소: script.google.com·script.googleusercontent.com(웹 앱이 결과를 googleusercontent로 넘김). 클라우드는 프록시 뒤라
 //   node fetch가 프록시를 쓰도록 NODE_USE_ENV_PROXY=1로 자기 자신을 다시 실행. 통과: "시트 판 수: A열 n줄, prior!I3 = n" 뒤 비교 줄
@@ -18,6 +18,7 @@ async function read(what){for(let a=1;;a++){try{
   const r=await fetch(REC,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain'},body:JSON.stringify({read:what,key:KEY})});
   if(!r.ok)throw new Error('HTTP '+r.status);
   const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('JSON 아님: '+t.slice(0,80).replace(/\s+/g,' '))}
+  if(!j||typeof j!=='object'||(j.ok?!Array.isArray(what==='log'?j.rows:j.a):!j.error))throw new Error('모양이 다른 답: '+t.slice(0,80));
   if(!j.ok){const e=new Error(j.error==='key'?'키가 맞지 않음(스크립트 속성 READ_KEY와 DECODER_READ_KEY가 같은지, 웹 앱이 새 버전인지)':'웹 앱: '+j.error);e.stop=true;throw e}
   return j}
  catch(e){if(e.stop||a>=3)throw new Error('받기 실패('+what+'): '+e.message);await new Promise(r=>setTimeout(r,2000*a))}}}
@@ -33,6 +34,7 @@ const csv=rows=>rows.map(r=>r.map(v=>{v=String(v);return /[",\n\r]/.test(v)?'"'+
  const empty=A.map((l,i)=>l?0:i+1).filter(Boolean);if(empty.length){console.error('A열 중간에 빈 칸: '+empty.slice(0,10).join(', ')+'행');process.exit(3)}
  const I3=+String(j.i3||'').trim();
  console.log('시트 판 수: A열 '+A.length+'줄, prior!I3 = '+(I3||'(비어 있음)'));
+ if(!A.length){console.error('시트의 판 기록이 비어 있습니다(data 탭 A열). 시트를 확인하세요. records.txt는 그대로 둡니다.');process.exit(2)}
  if(A.length!==I3){console.error('판 수가 다릅니다 (A열 '+A.length+' ≠ I3 '+I3+'). 시트를 확인하세요. records.txt는 그대로 둡니다.');process.exit(2)}
  const RE=/^x\s*:\s*\d-\d\s+\d-\d\s+y\s*:\s*\d-\d\s+\d-\d\s+\d-\d$/,bad=A.map((l,i)=>RE.test(l)?0:i+1).filter(Boolean);
  if(bad.length){console.error('형식이 틀린 줄: '+bad.slice(0,10).map(i=>i+'행 "'+A[i-1]+'"').join(', '));process.exit(3)}

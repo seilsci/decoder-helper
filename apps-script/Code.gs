@@ -45,13 +45,14 @@ function doPost(e){
   /* 기기 ID·IP 코드는 앞에 '를 붙여 글자로 저장 (304e85 같은 값이 지수 숫자로 바뀌지 않게) */
   const txt=v=>v?"'"+v:'';
   /* log 열 순서: A 날짜, B 기보, C 유저판수, D 추천판수, E 국가, F 시간(초), G 기기 ID, H IP 코드, I 버전, J 시간대, K 언어, L 상태 */
-  const logTo=(res)=>{
+  const logTo=(res,line)=>{
     let lg=ss.getSheetByName('log');
     if(!lg) lg=ss.insertSheet('log');
-    lg.appendRow([new Date(),s,clicks,rc,cc,secs,txt(dev),txt(iph),ver,tz,lang,res]);
+    lg.appendRow([new Date(),line===undefined?s:line,clicks,rc,cc,secs,txt(dev),txt(iph),ver,tz,lang,res]);
     lg.getRange(lg.getLastRow(),1).setNumberFormat('mm/dd(ddd) hh:mm:ss'); /* 새 행 날짜 서식 */
   };
-  const bad=(why)=>{logTo('bad:'+why);return ContentService.createTextOutput('bad');};
+  /* 받지 않은 본문은 누가 무엇을 보냈는지 모름 → 앞에 '를 붙여 글자로만(=로 시작하면 시트가 수식으로 실행함), 앞 100자까지 */
+  const bad=(why)=>{logTo('bad:'+why,txt(s.slice(0,100)));return ContentService.createTextOutput('bad');};
 
   /* 칸 표기는 행 1~5, 열 1~9 (앞에 0을 붙인 3-04 같은 표기는 시트 집계에서 빠지므로 정규식 단계에서 거절) */
   const m=/^x : ([1-5]-[1-9]) ([1-5]-[1-9]) y : ([1-5]-[1-9]) ([1-5]-[1-9]) ([1-5]-[1-9])$/.exec(s);
