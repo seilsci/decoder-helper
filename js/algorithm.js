@@ -10,7 +10,13 @@ function ok(t,o){const hit=t.includes(o.i);if(o.k=='f')return hit;if(hit)return 
  const near=NB[o.i].some(j=>t.includes(j)&&!o.F.includes(j));return(o.k=='h'||o.h)?near:!near}
 function eff(){const tg=new Map();S.obs.forEach(o=>{if(o.k=='t')tg.set(o.r,!tg.get(o.r))});
  return S.obs.filter(o=>o.k!='t').map(o=>o.k=='r'&&tg.get(o)?{...o,h:!o.h}:o)}
-function cands(E){E=E||eff();return T.filter(t=>!t.some(i=>S.xs.has(i)||S.os.has(i))&&E.every(o=>ok(t,o)))}
+/* 지금 판에 남은 배치. 한 수마다 추천·확률·버튼이 같은 판을 여러 번 물어서 마지막 답을 기억함(돌려준 목록을 고치지 말 것) */
+let candK='',candV=[];
+function cands(){
+ const E=eff(),k=[...S.xs]+'|'+[...S.os]+'|'+E.map(o=>o.i+o.k+(o.h?1:0)+':'+(o.F||''));
+ if(k!==candK){const no=new Uint8Array(42);S.xs.forEach(i=>no[i]=1);S.os.forEach(i=>no[i]=1);
+  candV=T.filter(t=>!no[t[0]]&&!no[t[1]]&&!no[t[2]]&&E.every(o=>ok(t,o)));candK=k}
+ return candV}
 function conflict(){
  const E=eff();let bestV=null;
  for(const t of T){if(t.some(i=>S.xs.has(i)||S.os.has(i)))continue;
@@ -79,9 +85,11 @@ function analyze(){
  /* 칸 확률 p: prior.js의 배치 가중치(triW: 칸 가중치 × 간격 계수)로 가중 평균. prior.js가 없으면 후보 수 비율 */
  const wf=typeof triW=='function'?triW:null,pw=Array(42).fill(0);let W=0;
  if(wf)for(const t of cf){const w=wf(t);W+=w;pw[t[0]]+=w;pw[t[1]]+=w;pw[t[2]]+=w}
- for(const t of cf){const un=t.filter(i=>!F.includes(i));
-  for(let x=0;x<42;x++){if(op.has(x))continue;
-   if(t.includes(x))ni[x]++;else if(NB[x].some(j=>un.includes(j)))ex[x]++;else bl[x]++}}
+ /* 칸마다 결과 수: ni 당첨(그 칸이 든 배치) · ex 느낌표(아직 못 찾은 당첨의 옆 칸) · bl 빈칸(나머지). 배치마다 42칸을 다 보지 않고 당첨과 그 옆만 세어 뺌 */
+ const got=new Uint8Array(42),at=new Uint16Array(42);F.forEach(i=>got[i]=1);
+ cf.forEach((t,n)=>{n++;for(const i of t){ni[i]++;at[i]=n}
+  for(const i of t)if(!got[i])for(const x of NB[i])if(at[x]!==n){at[x]=n;ex[x]++}});
+ for(let x=0;x<42;x++)if(op.has(x))ni[x]=ex[x]=0;else bl[x]=N-ni[x]-ex[x];
  let rec=-1,best=-1;
  if(N&&F.length<3){
   rec=sureRec(cf);

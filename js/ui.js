@@ -27,8 +27,8 @@ const DEV_ID=(()=>{try{let v=localStorage.getItem('dh_dev');if(!v){v=Math.random
 let IP_CODE='',CC='';
 const ipHash=async ip=>{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('decoder-helper:'+ip));return Array.from(new Uint8Array(h).slice(0,3),b=>b.toString(16).padStart(2,'0')).join('')};
 const setIP=c=>{if(!IP_CODE&&c){IP_CODE=c;try{sessionStorage.setItem('dh_ip',c)}catch(e){}}};
-/* 시간대: 기기 설정 그대로(외부 요청 없음) */
-const TZ=(()=>{try{return String(Intl.DateTimeFormat().resolvedOptions().timeZone||'').replace(/[^A-Za-z0-9_\/+\-]/g,'').slice(0,40)}catch(e){return ''}})();
+/* 시간대: 기기 설정 그대로(외부 요청 없음). 묻는 데 폰에서 56ms라 화면이 뜰 때가 아니라 기록을 보낼 때 물음 */
+const tzOf=()=>{try{return String(Intl.DateTimeFormat().resolvedOptions().timeZone||'').replace(/[^A-Za-z0-9_\/+\-]/g,'').slice(0,40)}catch(e){return ''}};
 /* 국가 코드: 여러 서비스를 차례로 시도(한 곳이 막힌 나라·광고 차단기 대비). 첫 시도가 실패하면 판이 끝날 때 한 번 더 */
 const ccSet=c=>{c=String(c||'').toUpperCase();if(/^[A-Z]{2}$/.test(c)){CC=c;try{sessionStorage.setItem('dh_cc',c)}catch(e){}return true}return false};
 async function ccFetch(){
@@ -58,7 +58,7 @@ function track(){
  /* 추천대로만 눌렀다면 몇 번에 끝났는지(같은 x·당첨 칸으로 추천을 그대로 따라 다시 둠). 계산이 실패하면 빈 칸 */
  setTimeout(async()=>{let rc='';try{rc=recClicks(X,Y)}catch(e){console.error(e)}
   if(!CC)try{await Promise.race([ccFetch(),new Promise(r=>setTimeout(r,2500))])}catch(e){} /* 국가를 아직 못 받았으면 보내기 전에 한 번 더(최대 2.5초) */
-  const body=line+'\t'+clicks+'\t'+secs+'\t'+lang+'\t'+rc+'\t'+APP_VER+'\t'+DEV_ID+'\t'+IP_CODE+'\t'+CC+'\t'+TZ;
+  const body=line+'\t'+clicks+'\t'+secs+'\t'+lang+'\t'+rc+'\t'+APP_VER+'\t'+DEV_ID+'\t'+IP_CODE+'\t'+CC+'\t'+tzOf();
   try{fetch(REC_URL,{method:'POST',mode:'no-cors',body:body,keepalive:true}).catch(()=>{})}catch(e){} /* 못 보내면 그 판 기록만 빠짐 */
   recN--;
   if(typeof updTarget!=='undefined'&&updTarget)setTimeout(updApply,2500)},50);
@@ -251,19 +251,17 @@ function autoFinish(){ /* 남은 당첨이 전부 100% 확정이면 자동으로
   if(sure.length!==k)return; /* 100% 칸 수 = 남은 당첨 수 일 때만 */
   addObs(sure[0],'f')}}
 
-function hint(){S.sel=null;S.rec=null;S.fb=false;S.sure=false;S.imp=null;S.busy=true;setTimeout(()=>{
- let wait=false;
+/* 추천 내기: 표에 있는 수·100% 칸은 바로(부른 쪽이 이어서 render), 표에 없는 수만 웹 워커가 계산하고 그동안 "계산 중" */
+function hint(){S.sel=null;S.rec=null;S.fb=false;S.sure=false;S.imp=null;S.busy=false;
  try{autoFinish();S.rec=openRec();
-  if(S.rec==null&&found().length<3&&cands().length&&sureRec()<0){wait=true;
-   /* 롤아웃 추천은 웹 워커에서 계산(화면이 멈추지 않게). 가중치(PF)를 넣어 계산 */
+  if(S.rec==null&&found().length<3&&cands().length&&sureRec()<0){S.busy=true;
+   /* 가중치(PF)를 넣어 계산 */
    rollRecAsync(typeof PF!=='undefined'?PF:null).then(r=>{S.rec=r}).catch(e=>{console.error(e);S.rec=deepRec()})
-    .then(()=>{S.busy=false;render();track()})}
-  else{if(S.rec==null)S.rec=deepRec();
+    .then(()=>{S.busy=false;render();track()});return}
+  if(S.rec==null)S.rec=deepRec();
   if(found().length>=3){if(!cands().length)S.imp={k:'fin3',cells:visH()}}
-  else if(S.rec<0&&!cands().length){S.imp=impossible();const f=S.imp?null:fallback();if(f){S.rec=f.i;S.fb=true;S.fbp=f.p;S.sure=!!f.sure}}
-  }}
- catch(e){console.error(e);S.rec=-1;wait=false} /* 계산 시작 중 예외가 나면 대기 상태를 풀어서 "계산 중"에서 멈추지 않게 함 */
- if(!wait){S.busy=false;render();track()}},40)}
+  else if(S.rec<0&&!cands().length){S.imp=impossible();const f=S.imp?null:fallback();if(f){S.rec=f.i;S.fb=true;S.fbp=f.p;S.sure=!!f.sure}}}
+ catch(e){console.error(e);S.rec=-1;S.busy=false}} /* 계산 시작 중 예외가 나면 대기 상태를 풀어서 "계산 중"에서 멈추지 않게 함 */
 function act(a){
  if(a=='lang'){S.ov=true;S.q='';S.pg=0;ov.innerHTML='';loadL2(()=>{if(S.ov&&document.getElementById('lgb'))fillLg()})} /* 추가 언어가 아직 안 왔으면 받는 대로 목록을 다시 채움 */
  else if(a=='ovx')S.ov=false;
@@ -289,7 +287,7 @@ document.onclick=e=>{const el=e.target.closest('[data-a],[data-i]');if(!el)retur
  if(el.dataset.i!==undefined){const n=S.obs.length;tap(+el.dataset.i);if(S.mode=='play'&&S.obs.length!=n)go()}else act(el.dataset.a);render();track()};
 document.addEventListener('input',e=>{if(e.target.id=='lq'){S.q=e.target.value;S.pg=0;fillLg()}});
 function boot(){ /* 저장된 판이 있으면 이어서 시작 (! 질문이 남아 있으면 질문부터). 저장본 때문에 시작이 실패하면 저장본을 버리고 새로 시작 */
- try{restoreGame();render();if(S.mode=='play')go()}
+ try{restoreGame();if(S.mode=='play')go();render();track()}
  catch(e){console.error(e);try{localStorage.removeItem(SAVE_KEY)}catch(_){}const l=S.lang;init();S.lang=l;render()}}
 /* ── 새 버전 자동 적용: 서버의 prior.js·ui.js로 버전(APP_VER과 같은 방식)을 캐시 없이 확인 → 다르면 파일을 서버에서 다시 받아 브라우저 저장본을 덮어쓴 뒤 새로고침.
    판 도중에는 하지 않음(판이 끝났거나 시작 전, 또는 화면이 가려졌을 때만. 끝난 판의 기록을 보내는 중이면 보낸 뒤). 판 도중에 찾으면 1.5초마다 보다가 판이 끝나자마자 바로(입력 칸에 치는 중이면 끝난 뒤)

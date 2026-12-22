@@ -1,5 +1,5 @@
 // 실험용 엔진: rollout.js의 rollEngine과 같은 계산 + (1) 기본 정책 점수 교체 (2) 평가 가중치 분리
-// makeEngine({PW, SP, score, topK, deep}) → {decide(st,L), baseExact(x,EW), memo, exactValue(st,L), qExact(st,L,t), baseCost(st,L)} (평가 가중치 EW는 baseExact에 따로 줌)
+// makeEngine({PW, SP, score, topK, deep}) → {decide(st,L), values(st,L) 칸마다 [칸, 기대 클릭 수], baseExact(x,EW), memo, exactValue(st,L), qExact(st,L,t), baseCost(st,L)} (평가 가중치 EW는 baseExact에 따로 줌)
 const N=42,GIFTS=3;
 const ROWS=[8,9,8,9,8],C=[];ROWS.forEach((n,r)=>{for(let c=0;c<n;c++)C.push({r,x:r%2?c:c+.5})});
 const NB=C.map((a,i)=>C.map((_,j)=>j).filter(j=>{const b=C[j],dr=Math.abs(a.r-b.r),dx=Math.abs(a.x-b.x);return j!=i&&((dr==0&&dx==1)||(dr==1&&dx==.5))}));
@@ -64,10 +64,11 @@ function makeEngine(o){
   let b=Infinity;for(const t of candidates(st)){const v=costAfter(st,L,t,baseCost,b);if(v<b)b=v}return b}
  const dmemo=new Map();
  function decide(st,L){const dk=hashKey(st,L);const dh=dmemo.get(dk);if(dh!==undefined)return dh;const r=decide0(st,L);if(dmemo.size>200000)dmemo.clear();dmemo.set(dk,r);return r}
- function decide0(st,L){if(giftsLeft(st)<=0||!L.length)return -1;const ctx=ctxOf(st),s=surePick(st,L,ctx);if(s>=0)return s;
+ function decide0(st,L,all){if(giftsLeft(st)<=0||!L.length)return -1;const ctx=ctxOf(st),s=surePick(st,L,ctx);if(s>=0)return all?[[s]]:s;
   const ex=new Map();for(const t of candidates(st))ex.set(t,costAfter(st,L,t,baseCost));
   if(L.length<=DEEP){const r=[...ex.entries()].sort((a,c)=>a[1]-c[1]).slice(0,TOPK);let bd=Infinity;
    for(const[t]of r){const v=costAfter(st,L,t,rolloutValue,bd);if(v<bd)bd=v;if(v<Infinity)ex.set(t,v)}}
+  if(all)return[...ex];
   let m=Infinity;for(const v of ex.values())if(v<m)m=v;for(const[t,v]of ex)if(v-m<1e-9)return t;return -1}
  /* 기본 정책의 정확한 평균 클릭 수: 정책은 PW로 고르고, 평균은 EW(실제 분포)로 냄 */
  function baseExact(x,EW){const st=new Array(N).fill('hidden');st[x]='x';st[41-x]='x';
@@ -97,5 +98,5 @@ function makeEngine(o){
   if(xmemo.size>2000000)xmemo.clear();xmemo.set(key,best);return best}
  /* 칸 t를 누른 뒤 최적으로 진행할 때의 값 */
  const qExact=(st,L,t)=>costAfter(st,L,t,exactValue);
- return{decide,baseExact,memo,exactValue,qExact,baseCost:(st,L)=>baseCost(st,L)}}
+ return{decide,values:(st,L)=>decide0(st,L,1),baseExact,memo,exactValue,qExact,baseCost:(st,L)=>baseCost(st,L)}}
 module.exports={makeEngine,weights,spf,sdf,zdf,SCORES,NB,T,N,ctxOf,warnNb,outcome,applyStates,hashKey};

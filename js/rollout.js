@@ -12,7 +12,7 @@ function rollEngine(NBR,TT,PW,SP){ /* NBR = 이웃 칸 목록(NB), TT = 트리�
  const N=42,GIFTS=3,imul=Math.imul;
  const bitLo=i=>(i<32?(1<<i)>>>0:0),bitHi=i=>(i>=32?1<<(i-32):0);
  /* 트리플 표: algorithm.js의 T와 같은 순서(a<b<c) → 번호 k가 T[k]와 같음 */
- const NT=TT.length,T_LO=new Uint32Array(NT),T_HI=new Uint32Array(NT);
+ const NT=TT.length,T_LO=new Int32Array(NT),T_HI=new Int32Array(NT);
  const TW=new Float64Array(NT); /* 배치 가중치 = 세 칸 가중치의 곱 × 세 쌍의 간격 계수 (균등이면 모두 1) */
  const DST=NBR.map((_,s)=>{const d=new Array(N).fill(99);d[s]=0;const q=[s];while(q.length){const u=q.shift();for(const v of NBR[u])if(d[v]>d[u]+1){d[v]=d[u]+1;q.push(v)}}return d});
  const spf=(a,b)=>{const d=DST[a][b];return SP&&d>=1&&d<=3?SP[d-1]:SP&&(d===4||d===5)?SP[d+1]:1}; /* 거리 4·5는 SP[5]·SP[6] */
@@ -31,83 +31,92 @@ function rollEngine(NBR,TT,PW,SP){ /* NBR = 이웃 칸 목록(NB), TT = 트리�
  for(let k=0;k<NT;k++){const[a,b,c]=TT[k];T_LO[k]=(bitLo(a)|bitLo(b)|bitLo(c))>>>0;T_HI[k]=bitHi(a)|bitHi(b)|bitHi(c);TW[k]=(PW?PW[a]*PW[b]*PW[c]:1)*spf(a,b)*spf(a,c)*spf(b,c)*sdf(a,b,c)*zdf(a,b,c)*zif(a,b,c)*zrf(a,b,c)}
  /* 이전 판 기억: 앞에서 나온 당첨 세 칸(SP[10]~)에 SP[9] × (배치 평균 가중치)를 더함 */
  if(SP&&SP.length>10){let M=0;for(let k=0;k<NT;k++)M+=TW[k];M/=NT;for(let i=10;i<SP.length;i++)TW[SP[i]]+=SP[9]*M}
- const NB_LO=NBR.map(ns=>ns.reduce((m,i)=>(m|bitLo(i))>>>0,0)),NB_HI=NBR.map(ns=>ns.reduce((m,i)=>m|bitHi(i),0));
- const EPS=1e-12;
- /* 칸 상태: 'hidden' 닫힘 / 'x' / 'gift' 당첨 / 'warn' ! / 'open' 열림 */
- function ctxOf(st){let fLo=0,fHi=0;const warn=new Array(N).fill(false);
-  for(let i=0;i<N;i++){if(st[i]==='gift'){fLo=(fLo|bitLo(i))>>>0;fHi|=bitHi(i)}else if(st[i]==='warn')warn[i]=true}
-  return{fLo,fHi,warn}}
- const warnNb=(t,ctx)=>NBR[t].filter(n=>ctx.warn[n]);
- /* 결과 코드: 0 = '!', 1 = 빈칸, 2+mask = 당첨 (mask: 옆 '!' 중 여전히 켜진 것) */
- function outcome(k,t,ctx,wn){
-  const lo=T_LO[k],hi=T_HI[k];
-  const inL=t<32?(lo&bitLo(t))!==0:(hi&bitHi(t))!==0;
-  if(!inL)return((lo&~ctx.fLo&NB_LO[t])>>>0)!==0||(hi&~ctx.fHi&NB_HI[t])!==0?0:1;
-  const fLo=(ctx.fLo|bitLo(t))>>>0,fHi=ctx.fHi|bitHi(t);let mask=0;
-  for(let j=0;j<wn.length;j++){const w=wn[j];if(((lo&~fLo&NB_LO[w])>>>0)!==0||(hi&~fHi&NB_HI[w])!==0)mask|=1<<j}
-  return 2+mask}
- function applyStates(st,t,code,wn){
-  if(code===0)st[t]='warn';
-  else if(code===1){st[t]='open';for(const n of NBR[t])if(st[n]==='hidden')st[n]='open'}
-  else{st[t]='gift';wn.forEach((w,j)=>{if(!((code-2)&(1<<j)))st[w]='open'})}}
- function candidates(st){const o=[];for(let i=0;i<N;i++)if(st[i]==='hidden')o.push(i);return o}
- function split(node,t,ctx){const wn=warnNb(t,ctx),bk=[],L=node.layouts;
-  for(let i=0;i<L.length;i++){const k=L[i],c=outcome(k,t,ctx,wn);let g=bk[c];if(!g)bk[c]=g={code:c,ls:[],w:0};g.ls.push(k);g.w+=TW[k]}
-  return bk.filter(g=>!!g)}
- function childOf(node,t,code,ctx,ls){const st=node.st.slice();applyStates(st,t,code,warnNb(t,ctx));return{st,layouts:ls}}
- /* 100% 당첨 칸 중 옆 '!' 가 가장 많은 칸 (없으면 -1) */
- function surePick(node,ctx){let best=-1,bestN=-1;const L=node.layouts;
-  for(const t of candidates(node.st)){let all=true;const bt=t<32?bitLo(t):bitHi(t);
-   for(let i=0;i<L.length&&all;i++){const k=L[i];if(((t<32?T_LO[k]:T_HI[k])&bt)===0)all=false}
-   if(all){const n=warnNb(t,ctx).length;if(n>bestN){bestN=n;best=t}}}
+ /* ── 계산 본체 ──
+    판 = 칸 비트(앞 32칸 0·뒤 10칸 1): h 닫힌 칸 · w 켜진 '!' · f 찾은 당첨, k = 남은 당첨 수, 남은 배치 번호 = A의 p번째부터 n개.
+    한 수 내려갈 때 결과별 배치 번호를 A의 빈 자리(e번째부터)에 이어 쌓고, 돌아오면 그 자리를 다시 씀(배열을 새로 만들지 않아 빠름).
+    결과 코드: 0 = '!', 1 = 빈칸, 2+mask = 당첨 (mask: 옆 '!' 중 여전히 켜진 것). d = 깊이: 결과별 수·무게는 깊이마다 따로(CN·CW의 q = d×66번째부터) */
+ const EPS=1e-12,B0=new Int32Array(N),B1=new Int32Array(N),N0=new Int32Array(N),N1=new Int32Array(N);
+ for(let i=0;i<N;i++){B0[i]=bitLo(i);B1[i]=bitHi(i);for(const j of NBR[i]){N0[i]|=bitLo(j);N1[i]|=bitHi(j)}}
+ const A=new Uint16Array(NT*(N+2)),G=new Uint8Array(NT),R0=new Int32Array(NT),R1=new Int32Array(NT),RT=new Float64Array(NT);
+ const CN=new Int32Array((N+2)*66),CW=new Float64Array((N+2)*66),AT=new Int32Array(66),ACC=new Float64Array(66),WN=new Uint8Array(6);
+ /* 칸 t 옆의 켜진 '!' → WN(번호 순), 돌려줌 = 수 */
+ function warnNb(t,w0,w1){let m=0;w0&=N0[t];w1&=N1[t];if(w0|w1)for(let i=0;i<N;i++)if(w0&B0[i]|w1&B1[i])WN[m++]=i;return m}
+ /* 100% 당첨 칸(c = 남은 배치 모두에 든 닫힌 칸) 중 옆 '!' 가 가장 많은 칸 */
+ function sureOf(c0,c1,w0,w1){let best=-1,bn=-1;for(let t=0;t<N;t++)if(c0&B0[t]|c1&B1[t]){const m=warnNb(t,w0,w1);if(m>bn){bn=m;best=t}}return best}
+ /* 기본 정책: 100% 칸, 없으면 당첨 확률 + 정보량(결과별로 나뉜 뒤 남는 비율의 기대 감소)이 가장 큰 칸. only = 1이면 100% 칸만 찾음(없으면 -1) */
+ function pick(p,n,h0,h1,w0,w1,f0,f1,only){
+  let c0=h0,c1=h1,W=0;
+  for(let i=0;i<n;i++){const v=A[p+i],lo=T_LO[v],hi=T_HI[v],w=TW[v];c0&=lo;c1&=hi;R0[i]=lo&~f0;R1[i]=hi&~f1;RT[i]=w;W+=w}
+  if(c0|c1)return sureOf(c0,c1,w0,w1);if(only)return -1;
+  let best=-1,bs=-Infinity;
+  for(let t=0;t<N;t++){const b0=B0[t],b1=B1[t];if(!(h0&b0|h1&b1))continue;
+   const n0=N0[t],n1=N1[t];let g=0,ss=0;
+   if(w0&n0|w1&n1){const m=warnNb(t,w0,w1),z=2+(1<<m);for(let c=0;c<z;c++)ACC[c]=0;
+    for(let i=0;i<n;i++){const lo=R0[i],hi=R1[i],w=RT[i];
+     if(lo&b0|hi&b1){let c=2;for(let j=0;j<m;j++)if(lo&~b0&N0[WN[j]]|hi&~b1&N1[WN[j]])c+=1<<j;ACC[c]+=w;g+=w}else ACC[lo&n0|hi&n1?0:1]+=w}
+    for(let c=0;c<z;c++)ss+=ACC[c]*ACC[c]}
+   else{let x=0,y=0; /* 옆에 '!'가 없으면 결과는 셋뿐: x '!' · y 빈칸 · g 당첨 */
+    for(let i=0;i<n;i++){const lo=R0[i],hi=R1[i];if(lo&b0|hi&b1)g+=RT[i];else if(lo&n0|hi&n1)x+=RT[i];else y+=RT[i]}
+    ss=x*x+y*y+g*g}
+   const v=g/W+(1-ss/(W*W));if(v>bs+EPS){bs=v;best=t}}
   return best}
- /* 기본 정책: 당첨 확률 + 정보량(결과별로 나뉜 뒤 남는 비율의 기대 감소) */
- function basePick(node,ctx){const s=surePick(node,ctx);if(s>=0)return s;
-  const L=node.layouts;let W=0;for(let i=0;i<L.length;i++)W+=TW[L[i]];let best=-1,bestScore=-Infinity;const acc=new Float64Array(2+64);
-  for(const t of candidates(node.st)){const wn=warnNb(t,ctx);acc.fill(0);let g=0;
-   for(let i=0;i<L.length;i++){const k=L[i],c=outcome(k,t,ctx,wn);acc[c]+=TW[k];if(c>=2)g+=TW[k]}
-   let ss=0;for(let c=0;c<acc.length;c++)ss+=acc[c]*acc[c];
-   const score=g/W+(1-ss/(W*W));if(score>bestScore+EPS){bestScore=score;best=t}}
-  return best}
- const giftsLeft=st=>GIFTS-st.reduce((n,s)=>n+(s==='gift'?1:0),0);
- const ST_NUM={hidden:1,x:2,gift:3,warn:4,open:5};
- function hashKey(node){let h1=0x811c9dc5|0,h2=0x9747b28c|0;
-  for(let i=0;i<N;i++){const v=ST_NUM[node.st[i]];h1=imul(h1^v,0x01000193);h2=imul(h2^v,0x5bd1e995)}
-  const L=node.layouts;
-  for(let i=0;i<L.length;i++){const v=L[i];h1=imul(h1^v,0x01000193);h2=imul(h2^(v*2654435761),0x5bd1e995);h2^=h2>>>15}
-  return(h1>>>0).toString(36)+':'+(h2>>>0).toString(36)+':'+L.length}
- const baseMemo=new Map(),MEMO_MAX=300000; /* 휴대폰 메모리 고려(값은 정확값이라 지워져도 결과는 같고 속도만 달라짐) */
- /* 기본 정책으로 끝까지 진행할 때의 기대 클릭 수(정확값, 메모) */
- function baseCost(node){
-  if(giftsLeft(node.st)<=0||node.layouts.length===0)return 0;
-  if(node.layouts.length===1)return giftsLeft(node.st);
-  const key=hashKey(node),hit=baseMemo.get(key);if(hit!==undefined)return hit;
-  const ctx=ctxOf(node.st),t=basePick(node,ctx),groups=split(node,t,ctx);
-  let W=0,sum=0;for(const g of groups){W+=g.w;sum+=g.w*baseCost(childOf(node,t,g.code,ctx,g.ls))}
-  const v=1+sum/W;if(baseMemo.size>MEMO_MAX)baseMemo.clear();baseMemo.set(key,v);return v}
- /* 칸 t를 누른 뒤 f로 진행할 때의 기대 클릭 수. bound를 넘으면 조기 종료 */
- function costAfter(node,t,f,bound=Infinity){const ctx=ctxOf(node.st),groups=split(node,t,ctx).sort((a,b)=>b.w-a.w);
-  let W=0;for(const g of groups)W+=g.w;let sum=0;
-  for(const g of groups){sum+=g.w*f(childOf(node,t,g.code,ctx,g.ls));if(1+sum/W>bound)return Infinity}
+ /* 칸 t를 눌렀을 때 배치를 결과별로 나눔: 수 CN·무게 CW, 배치 번호는 A의 e번째부터 코드 순. 돌려줌 = 코드 수 */
+ function cut(p,n,t,w0,w1,f0,f1,e,q){
+  const b0=B0[t],b1=B1[t],s0=N0[t]&~f0,s1=N1[t]&~f1,g0=~(f0|b0),g1=~(f1|b1),m=warnNb(t,w0,w1),z=2+(1<<m);
+  for(let c=0;c<z;c++)CN[q+c]=CW[q+c]=0;
+  for(let i=0;i<n;i++){const v=A[p+i],lo=T_LO[v],hi=T_HI[v];let c;
+   if(lo&b0|hi&b1){c=2;for(let j=0;j<m;j++)if(lo&g0&N0[WN[j]]|hi&g1&N1[WN[j]])c+=1<<j}else c=lo&s0|hi&s1?0:1;
+   G[i]=c;CN[q+c]++;CW[q+c]+=TW[v]}
+  for(let c=0,o=e;c<z;c++){AT[c]=o;o+=CN[q+c]}
+  for(let i=0;i<n;i++)A[AT[G[i]]++]=A[p+i];
+  return z}
+ /* t를 눌러 결과 c가 나온 뒤의 기대 클릭 수(그 결과의 배치 = A의 p번째부터 n개). roll = 1이면 한 수 더 롤아웃, 아니면 기본 정책 */
+ function next(p,n,t,c,h0,h1,w0,w1,f0,f1,k,e,d,roll){
+  if(c>1&&!--k)return 0;if(n===1)return k;
+  const b0=B0[t],b1=B1[t];h0&=~b0;h1&=~b1;
+  if(c===0){w0|=b0;w1|=b1}else if(c===1){h0&=~N0[t];h1&=~N1[t]}
+  else{const m=warnNb(t,w0,w1);for(let j=0;j<m;j++)if(!(c-2&1<<j)){w0&=~B0[WN[j]];w1&=~B1[WN[j]]}f0|=b0;f1|=b1}
+  return(roll?rollout:base)(p,n,h0,h1,w0,w1,f0,f1,k,e,d)}
+ /* 기본 정책 값 기억: 판을 두 번 섞은 수(MX·MY) → 값(MV, 0 = 빈 자리). 값은 정확값이라 지워져도 결과는 같고 속도만 달라짐(휴대폰 메모리 고려해 30만 개까지) */
+ const MS=1<<19,MX=new Int32Array(MS),MY=new Int32Array(MS),MV=new Float64Array(MS);let used=0;
+ /* 기본 정책으로 끝까지 진행할 때의 기대 클릭 수(정확값) */
+ function base(p,n,h0,h1,w0,w1,f0,f1,k,e,d){
+  let x=0x811c9dc5|0,y=0x9747b28c|0; /* 낱말마다 곱셈을 한 번씩 거쳐야 함: 두 낱말이 곱셈 없이 이어지면 다른 판이 같은 열쇠가 됨 */
+  const mix=v=>{x=imul(x^x>>>16^v,0x01000193);y=imul(y^y>>>15^v,0x5bd1e995)};
+  mix(h0);mix(h1);mix(w0);mix(w1);mix(f0);mix(f1);mix(n);
+  for(let i=0;i<n;i++)mix(A[p+i]);
+  let s=(y^y>>>13)&MS-1;while(MV[s]!==0){if(MX[s]===x&&MY[s]===y)return MV[s];s=s+1&MS-1}
+  const t=pick(p,n,h0,h1,w0,w1,f0,f1,0),q=d*66,z=cut(p,n,t,w0,w1,f0,f1,e,q);
+  let W=0,sum=0;for(let c=0,o=e;c<z;c++){const m=CN[q+c];if(!m)continue;const w=CW[q+c];W+=w;sum+=w*next(o,m,t,c,h0,h1,w0,w1,f0,f1,k,e+n,d+1,0);o+=m}
+  const v=1+sum/W;if(used>300000){MV.fill(0);used=0}
+  s=(y^y>>>13)&MS-1;while(MV[s]!==0)s=s+1&MS-1;MX[s]=x;MY[s]=y;MV[s]=v;used++;return v}
+ /* 칸 t를 누른 뒤의 기대 클릭 수. 무거운 결과부터 더하다가 bound를 넘으면 그만둠 */
+ function after(p,n,t,h0,h1,w0,w1,f0,f1,k,e,d,roll,bound){
+  const q=d*66,z=cut(p,n,t,w0,w1,f0,f1,e,q),o=[];for(let c=0,a=e;c<z;c++)if(CN[q+c]){o.push([CW[q+c],c,a,CN[q+c]]);a+=CN[q+c]}
+  o.sort((a,b)=>b[0]-a[0]);let W=0,sum=0;for(const g of o)W+=g[0];
+  for(const g of o){sum+=g[0]*next(g[2],g[3],t,g[1],h0,h1,w0,w1,f0,f1,k,e+n,d+1,roll);if(1+sum/W>bound)return Infinity}
   return 1+sum/W}
  /* 한 수 롤아웃: 모든 후보를 "누른 뒤 기본 정책"으로 평가한 최솟값 */
- function rolloutValue(node){
-  if(giftsLeft(node.st)<=0||node.layouts.length===0)return 0;
-  const ctx=ctxOf(node.st),s=surePick(node,ctx);if(s>=0)return costAfter(node,s,rolloutValue);
-  let best=Infinity;for(const t of candidates(node.st)){const v=costAfter(node,t,baseCost,best);if(v<best)best=v}
+ function rollout(p,n,h0,h1,w0,w1,f0,f1,k,e,d){
+  const s=pick(p,n,h0,h1,w0,w1,f0,f1,1);if(s>=0)return after(p,n,s,h0,h1,w0,w1,f0,f1,k,e,d,1,Infinity);
+  let best=Infinity;for(let t=0;t<N;t++)if(h0&B0[t]|h1&B1[t]){const v=after(p,n,t,h0,h1,w0,w1,f0,f1,k,e,d,0,best);if(v<best)best=v}
   return best}
  const TOPK=6,DEEP=2500;
- function decide(node){
-  const ex=new Map();if(giftsLeft(node.st)<=0||node.layouts.length===0)return-1;
-  const ctx=ctxOf(node.st),s=surePick(node,ctx);if(s>=0)return s;
-  for(const t of candidates(node.st))ex.set(t,costAfter(node,t,baseCost));
-  if(node.layouts.length<=DEEP){
-   const ranked=[...ex.entries()].sort((a,c)=>a[1]-c[1]).slice(0,TOPK);let bound=Infinity;
-   for(const[t]of ranked){const v=costAfter(node,t,rolloutValue,bound);if(v<bound)bound=v;if(v<Infinity)ex.set(t,v)}}
-  let min=Infinity;for(const v of ex.values())if(v<min)min=v;
-  for(const[t,v]of ex)if(v-min<1e-9)return t; /* 동점이면 번호가 작은 칸 */
-  return -1}
- return(st,layouts)=>decide({st,layouts})}
+ /* st = 칸 상태('hidden' 닫힘 / 'x' / 'gift' 당첨 / 'warn' ! / 'open' 열림), L = 남은 배치 번호 → 추천 칸.
+    all = 1이면 칸마다 [칸, 기대 클릭 수](100% 칸이 있으면 그 칸만) — 기준 계산기와 견주는 시험(tools/table/eng_same.js)이 씀 */
+ return(st,L,all)=>{
+  let h0=0,h1=0,w0=0,w1=0,f0=0,f1=0,k=GIFTS;const n=L.length;
+  st.forEach((s,i)=>{if(s==='hidden'){h0|=B0[i];h1|=B1[i]}else if(s==='warn'){w0|=B0[i];w1|=B1[i]}else if(s==='gift'){f0|=B0[i];f1|=B1[i];k--}});
+  if(k<=0||!n)return -1;
+  for(let i=0;i<n;i++)A[i]=L[i];
+  const s=pick(0,n,h0,h1,w0,w1,f0,f1,1);if(s>=0)return all?[[s]]:s;
+  const cost=(t,roll,bound)=>after(0,n,t,h0,h1,w0,w1,f0,f1,k,n,0,roll,bound),ex=[];
+  for(let t=0;t<N;t++)if(h0&B0[t]|h1&B1[t])ex.push([t,cost(t,0,Infinity)]);
+  if(n<=DEEP){let bound=Infinity;for(const x of ex.slice().sort((a,c)=>a[1]-c[1]).slice(0,TOPK)){const v=cost(x[0],1,bound);if(v<bound)bound=v;if(v<Infinity)x[1]=v}}
+  if(all)return ex;
+  let min=Infinity;for(const x of ex)if(x[1]<min)min=x[1];
+  for(const x of ex)if(x[1]-min<1e-9)return x[0]; /* 동점이면 번호가 작은 칸 */
+  return -1}}
 
 /* 가중치(pw)별 계산기: pw가 없으면 균등. 보통 prior.js의 PF를 넘김. 가중치가 바뀌면(✕ 쌍별 PF 등) 새 계산기·새 워커를 만들고 옛 것은 버림 */
 const rollEng=new Map();

@@ -26,12 +26,12 @@ runAll([
     const W = await web(ROOT), P = await open(W), { p } = P, step = stepOf(log, P);
     await step('기록: 추천대로 끝낸 판이 한 줄로 들어감(칸 차례·값)', async () => {
       await game(p); if (!await sent(P, 1)) return '안 보냄'; eq(P.rows('data').map(r => r[0]), [line(X, T)], '판 탭');
-      const r = P.rows('log')[0], ui = await p.evaluate(() => ({ n: clicks(), foot: cn.textContent, ver: APP_VER, tz: TZ })); eq(P.rows('log').length, 1, 'log 줄 수');
+      const r = P.rows('log')[0], ui = await p.evaluate(() => ({ n: clicks(), foot: cn.textContent, ver: APP_VER, tz: tzOf() })); eq(P.rows('log').length, 1, 'log 줄 수');
       eq([r[1], r[2], r[3], r[4], r[6], r[7], r[8], r[9], r[10], r[11]], [line(X, T), ui.n, ui.n, 'KR', 'ab12cd', '0a1b2c', ui.ver, ui.tz, '한국어', 'ok'], '기보·몇 번·추천대로·국가·기기·IP·버전·시간대·언어·상태'); if (!(r[5] >= 40 && r[5] < 60)) return '초 ' + r[5]; if (!ui.foot.includes(String(ui.n))) return '아래 글 ' + ui.foot;
     });
     await step('기록: 끝난 뒤 눌러도 다시 안 보냄', async () => { await p.click('polygon[data-i="0"]'); await p.click('[data-a="lang"]'); await p.click('#ov', { position: { x: 5, y: 5 } }); await p.waitForTimeout(300); eq(P.by.dc.length, 1, '보낸 수'); });
     await step('기록: 추천과 다르게 누른 판은 누른 수와 추천대로 수가 따로', async () => {
-      await p.click('[data-a="reset"]'); await begin(p); await calm(p); await older(p, 40); for (const i of [0, 41, 20]) { if (await p.evaluate(a => state(a) === 'c', i)) await tapAs(p, i, T); while (await p.evaluate(() => S.busy || pend().length)) await move(p, T); await calm(p); } while (!await move(p, T));
+      await p.click('[data-a="reset"]'); await begin(p); await calm(p); await older(p, 40); for (const i of [0, 41, 20, 5, 36]) { if (await p.evaluate(a => state(a) === 'c', i)) await tapAs(p, i, T); await calm(p); while (await p.evaluate(() => pend().length)) await move(p, T); await calm(p); } while (!await move(p, T));
       if (!await sent(P, 2)) return '안 보냄'; const r = P.rows('log')[1], n = await p.evaluate(() => clicks()); eq([r[2], r[3], r[11]], [n, P.rows('log')[0][3], 'dup'], '누른 수·추천대로 수·상태(같은 기보 1분 안)'); if (!(n > r[3])) return '누른 수 ' + n + ' 추천대로 ' + r[3];
     });
     await step('기록: 10초 안에 끝낸 판은 나중에 눌러도 안 보냄', async () => { await p.click('[data-a="reset"]'); await game(p, { sec: 0, t: [1, 14, 35] }); await p.waitForTimeout(200); eq(P.by.dc.length, 2, '끝난 때 보낸 수'); await older(p, 30); await p.click('polygon[data-i="5"]'); await p.waitForTimeout(400); eq(P.by.dc.length, 2, '나중에 눌렀을 때'); });

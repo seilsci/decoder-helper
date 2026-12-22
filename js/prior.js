@@ -40,11 +40,13 @@ function triW0(t){const[a,b,c]=t,sp=PRIOR_SP.length>3&&!((SIDEOF[a]<0||SIDEOF[b]
  const z3=ZONEIOF[a]!==ZONEIOF[b]&&ZONEIOF[a]!==ZONEIOF[c]&&ZONEIOF[b]!==ZONEIOF[c],zi=PRIOR_SP.length>7&&z3?PRIOR_SP[7]:1;
  const zr=PRIOR_SP.length>8&&z3&&ROWOF[a]!==ROWOF[b]&&ROWOF[a]!==ROWOF[c]&&ROWOF[b]!==ROWOF[c]?PRIOR_SP[8]:1;
  return PF[a]*PF[b]*PF[c]*SPW[a*42+b]*SPW[a*42+c]*SPW[b*42+c]*sp*zp*zi*zr}
-/* 기억 더하기: 트리플 "a,b,c" → 더할 값 (rollout.js의 rollEngine과 같은 계산) */
-const MEMADD=(function(){const m=new Map();if(!(PRIOR_SP.length>4&&PRIOR_SEEN.length&&PRIOR_MEM))return m;
- let M=0;for(const t of T)M+=triW0(t);M/=T.length;for(const k of PRIOR_SEEN)m.set(T[k].join(','),PRIOR_MEM*M);return m})();
-/* 당첨 세 칸 배치의 가중치 (algorithm.js의 analyze()가 칸 확률 표시에 씀) */
-function triW(t){return triW0(t)+(MEMADD.get(t.join(','))||0)}
+/* 당첨 세 칸 배치의 가중치 (algorithm.js의 analyze()가 칸 확률 표시에 씀) = triW0 + 이전 판 기억(rollout.js의 rollEngine과 같은 계산).
+   처음 부를 때 표 T의 배치마다 한 번만 셈해 둠: 화면이 뜨는 데는 필요 없음 */
+let TRIW=null;
+function triW(t){
+ if(!TRIW){TRIW=new Map();for(const q of T)TRIW.set(q,triW0(q));
+  if(PRIOR_SP.length>4&&PRIOR_SEEN.length&&PRIOR_MEM){let M=0;for(const w of TRIW.values())M+=w;M/=T.length;for(const k of new Set(PRIOR_SEEN))TRIW.set(T[k],TRIW.get(T[k])+PRIOR_MEM*M)}}
+ return TRIW.get(t)}
 
 /* ── openRec 덮어쓰기: 가중치로 계산한 시작 표(OPENX1~3 + OPENXD = OPENX4~13, tables.js)를 씀. 균등 표(OPEN1~3)는 prior.js가 없을 때만 ── */
 (function(){
