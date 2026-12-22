@@ -10,6 +10,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'통과 ':'실패 ')+m);if(!c)fails+
   if(o.saved)await ctx.addInitScript(v=>{try{localStorage.setItem('dh_lang',v)}catch(e){}},o.saved);
   const pg=await ctx.newPage(),errs=[];pg.on('pageerror',e=>errs.push(String(e)));
   pg.on('console',m=>{if(m.type()==='error'&&!/ERR_|Failed to load resource/.test(m.text()))errs.push(m.text())});
+  await pg.route(u=>/^http/.test(u.protocol)&&u.origin!==new globalThis.URL(URL).origin,r=>r.abort()); // 바깥(기록 서버·방문 집계)으로는 안 보냄
   if(o.route)await pg.route('**/js/lang2.js',o.route);
   return{ctx,pg,errs}};
  const hint=pg=>pg.evaluate(()=>document.getElementById('bh').textContent);

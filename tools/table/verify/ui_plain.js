@@ -1,9 +1,10 @@
 // 화면 시험(verify/README 3번): 실제 화면(index.html)에서 simx.js가 만든 판(out/<SIMF>.0·1.json)을 차례로 눌러, 클릭 수가 시뮬레이션과 같은지·화면 오류가 없는지 봄. 화면 코드를 고친 뒤 매번
-// 사용: simx.js C 0 25 > out/tNC.0.json, simx.js C 25 5 > out/tNC.1.json 뒤 SIMF=tNC node tools/table/verify/ui_plain.js 25 → matchSim 25/25, errs [] (뒤에 off를 붙이면 끝판 전수 탐색을 끔)
+// 사용: simx.js C 0 25 > out/tNC.0.json, simx.js C 25 5 > out/tNC.1.json 뒤 SIMF=tNC node tools/table/verify/ui_plain.js 25 → matchSim 25/25, errs [] (뒤에 off를 붙이면 끝판 전수 탐색을 끔). 바깥 요청은 모두 막음(sent = 막은 기록 보내기 수)
 // 판끼리 이어지지 않아 화면 3개를 띄워 나눠 누름(2026-12-22, 96초 → 약 35초). 기다린 시간(firstMoveWaitMs·maxWaitMs)을 재려면 JOBS=1로 하나씩.
 const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();
-const errs=[],EXOFF=process.argv[3]=='off';
-const open=async()=>{const p=await b.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()=='error'&&!/ERR_TUNNEL|Failed to load resource|URL scheme "file" is not supported/.test(m.text()))errs.push(m.text())});
+const errs=[],EXOFF=process.argv[3]=='off';let sent=0;
+const open=async()=>{const p=await b.newPage();await p.route(/^https?:/,r=>{if(r.request().method()=='POST')sent++;return r.abort()}); /* 바깥(기록 서버·방문 집계·국가 확인)으로 아무것도 안 보냄: 2026-12-22 컴퓨터가 바빠 한 판이 10초를 넘자 시험 23판이 진짜 기록 시트에 들어간 일 때문 */
+p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()=='error'&&!/ERR_TUNNEL|Failed to load resource|URL scheme "file" is not supported/.test(m.text()))errs.push(m.text())});
 await p.goto(require('url').pathToFileURL(require('path').resolve(__dirname,'../../../index.html')).href);await p.waitForTimeout(800);
 await p.evaluate(()=>{S.lang='ko';render()});
 const cdp=await p.context().newCDPSession(p);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
@@ -32,4 +33,4 @@ await Promise.all(Array.from({length:JOBS},async()=>{const p=await open();for(le
   await p.click(`polygon[data-i="${st.rec}"]`);
   if(await p.evaluate(()=>S.sel!=null)){const m=await p.$(`#msg button[data-a="${truth}"]`);if(!m)throw new Error('truth button missing');await m.click()}}
  const c=await p.evaluate(()=>clicks());rows[g]=c;if(c===sim[g])match++}}));
-console.log(JSON.stringify({exhaustive:!EXOFF,games,matchSim:match,ui:rows.join(','),sim:sim.slice(0,games).join(','),firstMoveWaitMs:firstWait,maxWaitMs:maxWait,dbg:[...dbgs],errs:errs.slice(0,5)}));await b.close()})();
+console.log(JSON.stringify({exhaustive:!EXOFF,games,matchSim:match,ui:rows.join(','),sim:sim.slice(0,games).join(','),firstMoveWaitMs:firstWait,maxWaitMs:maxWait,dbg:[...dbgs],sent,errs:errs.slice(0,5)}));await b.close()})();
