@@ -37,7 +37,7 @@ merge(){
   if(!s.pass){console.log("마지막 검증이 통과하지 못했습니다.");process.exit(1)}
   if(s.hash.tables!==h("../../js/tables.js")||s.hash.prior!==h("../../js/prior.js")){console.log("검증 뒤에 tables.js 또는 prior.js가 바뀌었습니다. master.sh를 다시 실행하세요.");process.exit(1)}' || return 1
  local BR; BR=$(git rev-parse --abbrev-ref HEAD)
- [ "$BR" = main ] || [ "$BR" = HEAD ] && { say "작업 브랜치가 아닙니다($BR). 머지하지 않습니다."; return 1; }
+ [ "$BR" = HEAD ] && { say "브랜치가 아닙니다. git checkout main 뒤 tools/table/master.sh --merge로 올리세요."; return 1; }   # main에서 돌리면 main에 바로 커밋
  git fetch -q origin main || { say "git fetch 실패"; return 1; }
  git merge-base --is-ancestor origin/main HEAD || { say "origin/main에 이 브랜치에 없는 커밋이 있어 fast-forward가 안 됩니다. 브랜치를 main 위로 옮긴 뒤 다시 하세요."; return 1; }
  echo
