@@ -1,4 +1,4 @@
-// node tools/table/fetch_test.js — 판 기록 받기 fetch.js를 가짜 시트에 붙인 진짜 Code.gs(가짜 웹 앱)로 시험. 진짜 시트·키는 안 씀(약 2초)
+// node tools/table/fetch_test.js — 판 기록 받기 fetch.js를 가짜 시트에 붙인 진짜 Code.gs(가짜 웹 앱)로 시험. 진짜 시트·키는 안 씀(약 4초)
 // 언제: 2026-12-17 시트 공유를 '나만'으로 바꾸고 fetch.js를 시트 주소 대신 웹 앱+키로 옮길 때 만듦(사용자 "시트 공유를 '나만'으로 바꾸고 키 방식으로"),
 //   2026-12-22 끊김·오류 쪽·모양이 다른 답을 더함. fetch.js나 Code.gs의 readApi_를 고치면 돌림(Code.gs의 기록 쪽은 tools/test/cases/decoder.js). 진짜 확인은 키가 환경에 있을 때 `node tools/table/fetch.js`.
 // 통과: 끝 줄 "모두 통과 (n)", 종료 코드 0. 하나라도 틀리면 "틀림 …" 줄과 종료 코드 1.

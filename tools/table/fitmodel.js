@@ -1,7 +1,7 @@
 // node fitmodel.js [기록 파일, 기본 records.txt] [--write] [--cv [K]] [--holdout <이전 prior.js>]
 // 판 기록(한 줄에 "x : 2-4 4-6 y : 3-2 3-3 5-8")으로 당첨 모델을 맞춤:
-//   P(당첨 세 칸 a,b,c | ✕) ∝ w[a]·w[b]·w[c] · s[d(a,b)]·s[d(a,c)]·s[d(b,c)] · (세 칸이 한쪽이면 q)
-//   w = 칸별 가중치(exp(u)), s[d] = 두 당첨 칸 사이 거리 d(1~3)의 간격 계수(4 이상은 1)
+//   P(당첨 세 칸 a,b,c | ✕) ∝ w[a]·w[b]·w[c] · s[d(a,b)]·s[d(a,c)]·s[d(b,c)] · (세 칸이 한쪽이면 q) · (칸 번호 세 구역에 한 칸씩이면 zi) · (그러면서 줄도 다르면 zr)
+//   w = 칸별 가중치(exp(u)), s[d] = 두 당첨 칸 사이 거리 d(1~5)의 간격 계수(6 이상은 1)
 //   q = 좌우 한쪽 계수: 세 칸이 세로 중앙선(가운데 칸 x=4) 기준으로 왼쪽(x<4)과 오른쪽(x>4)에 나뉘지 않을 때 곱하는 값
 //   z = 세 구역 계수: 세 칸이 세로 세 구역(x ≤ 2.5 / 3~5 / ≥ 5.5)에 한 칸씩 있을 때 곱하는 값
 //   s4, s5 = 두 당첨 칸 사이 거리 4·5의 간격 계수(6 이상은 1). 393판 대칭 학습 5겹 교차검증 +0.013 nats/판, 최근 58·28판 시험도 모두 나음
@@ -26,7 +26,7 @@ const R=[8,9,8,9,8],C=[];R.forEach((n,r)=>{for(let c=0;c<n;c++)C.push({r,x:r%2?c
 const NB=C.map((a,i)=>C.map((_,j)=>j).filter(j=>{const b=C[j],dr=Math.abs(a.r-b.r),dx=Math.abs(a.x-b.x);return j!=i&&((dr==0&&dx==1)||(dr==1&&dx==.5))}));
 const D=NB.map((_,s)=>{const d=Array(42).fill(99);d[s]=0;const q=[s];while(q.length){const u=q.shift();for(const v of NB[u])if(d[v]>d[u]+1){d[v]=d[u]+1;q.push(v)}}return d});
 const T=[];for(let a=0;a<42;a++)for(let b=a+1;b<42;b++)for(let c=b+1;c<42;c++)T.push([a,b,c]);
-// 특징 5개: 거리 1·2·3인 쌍의 수, 좌우 한쪽(나뉘지 않음)이면 1, 세 구역에 한 칸씩이면 1
+// 특징 9개: 거리 1·2·3인 쌍의 수, 좌우 한쪽(나뉘지 않음)이면 1, 세로 세 구역에 한 칸씩이면 1, 거리 4·5인 쌍의 수, 칸 번호 세 구역에 한 칸씩이면 1, 그러면서 줄도 모두 다르면 1
 const NF=9,oneSide=t=>!(t.some(i=>C[i].x<4)&&t.some(i=>C[i].x>4));
 const ZONE=C.map(c=>c.x<=2.5?0:c.x<5.5?1:2),zone3=t=>new Set(t.map(i=>ZONE[i])).size===3;
 // 칸 번호 세 구역(줄마다 칸 번호 × 3 ÷ 칸 수 내림)
