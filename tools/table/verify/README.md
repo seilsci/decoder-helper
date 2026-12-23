@@ -8,7 +8,7 @@
 |---|---|---|
 | 1. 9쌍 비교 | `tools/table/master.sh`의 FINAL 출력 (cmp/c.*.json) | 9쌍 모두 gain.pf > 0, gain.real > 0 |
 | 2. 표 일관성 | `node tools/table/chkK.js`, `node tools/table/verify/chk4.js`, `node tools/table/verify/chk5.js` | bad 0 |
-| 3. 화면 테스트 | `node tools/table/verify/simx.js C 0 25 > tools/table/verify/out/tNC.0.json` 와 `... C 25 5 > .../tNC.1.json` 후 `SIMF=tNC node tools/table/verify/ui_plain.js 25` (playwright 필요) | matchSim 25, errs [] |
+| 3. 화면 테스트 | `node tools/table/verify/ui_plain.js 25` (playwright 필요. 가짜 판은 스스로 만듦) | matchSim 25, errs [] |
 | 4a. 실제 기록 재생 | `KF=kibo.txt node tools/table/verify/kiboV.js` (이전 버전은 `D=<이전 js 폴더>/`) | 판별 짝 비교로 새 버전이 유의하게 나쁘지 않음 (z < 2) |
 | 4b. 모델 분포 2만판 비교 | `YMODE=m node tools/table/verify/simx2.js C <시작> 1250` 16묶음(2만판), 이전/새 버전 같은 시드 | 모델 분포에서 새 버전이 유의하게 낮음 (z < −1.96) |
 

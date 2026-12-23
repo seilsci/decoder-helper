@@ -1,36 +1,18 @@
-// 화면 시험(verify/README 3번): 실제 화면(index.html)에서 simx.js가 만든 판(out/<SIMF>.0·1.json)을 차례로 눌러, 클릭 수가 시뮬레이션과 같은지·화면 오류가 없는지 봄. 화면 코드를 고친 뒤 매번
-// 사용: simx.js C 0 25 > out/tNC.0.json, simx.js C 25 5 > out/tNC.1.json 뒤 SIMF=tNC node tools/table/verify/ui_plain.js 25 → matchSim 25/25, errs [] (뒤에 off를 붙이면 끝판 전수 탐색을 끔). 바깥 요청은 모두 막음(sent = 막은 기록 보내기 수)
-// 판끼리 이어지지 않아 화면 3개를 띄워 나눠 누름(2026-12-22, 96초 → 약 35초). 기다린 시간(firstMoveWaitMs·maxWaitMs)을 재려면 JOBS=1로 하나씩.
-const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();
-const errs=[],EXOFF=process.argv[3]=='off';let sent=0;
-const open=async()=>{const p=await b.newPage();await p.route(/^https?:/,r=>{if(r.request().method()=='POST')sent++;return r.abort()}); /* 바깥(기록 서버·방문 집계·국가 확인)으로 아무것도 안 보냄: 2026-12-22 컴퓨터가 바빠 한 판이 10초를 넘자 시험 23판이 진짜 기록 시트에 들어간 일 때문 */
-p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()=='error'&&!/ERR_TUNNEL|Failed to load resource|URL scheme "file" is not supported/.test(m.text()))errs.push(m.text())});
-await p.goto(require('url').pathToFileURL(require('path').resolve(__dirname,'../../../index.html')).href);await p.waitForTimeout(800);
-await p.evaluate(()=>{S.lang='ko';render()});
-const cdp=await p.context().newCDPSession(p);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
-if(EXOFF)await p.evaluate(()=>{EX_MAXN=0});return p};
-const REC=JSON.parse(require('fs').readFileSync(__dirname+'/records.json'));
-const sim=(process.env.SIMF?[0,1]:[0,1,2,3]).flatMap(i=>JSON.parse(require('fs').readFileSync(__dirname+'/out/'+(process.env.SIMF||'x6C')+'.'+i+'.json')).res);
-const PAIRS=[[9,32],[10,31],[11,30],[12,29],[13,28],[15,26],[18,23],[19,22],[20,21]],XW=REC.xw,XN=XW.reduce((a,b)=>a+b);
-const RATE=REC.cnt.map((c,i)=>c/REC.ex[i]);const T=[];for(let a=0;a<42;a++)for(let b=a+1;b<42;b++)for(let c=b+1;c<42;c++)T.push([a,b,c]);
-const games=+process.argv[2],JOBS=Math.min(games,+process.env.JOBS||3);let match=0,firstWait=0,maxWait=0,next=0;const rows=[],dbgs=new Set();
-await Promise.all(Array.from({length:JOBS},async()=>{const p=await open();for(let g;(g=next++)<games;){
- let s=(g*2654435761+12345)>>>0;const rnd=n=>{s=(Math.imul(s,1103515245)+12345)>>>0;return (s>>>8)%n};
- let r=rnd(XN),k=0;while(r>=XW[k]){r-=XW[k];k++}const xs=PAIRS[k];
- const ls=[],cum=[];let sum=0;for(const t of T){if(t.some(i=>xs.includes(i)))continue;sum+=RATE[t[0]]*RATE[t[1]]*RATE[t[2]];ls.push(t);cum.push(sum)}
- const u=(rnd(1<<23)+rnd(1<<23)/(1<<23))/(1<<23)*sum;let lo=0,hi=cum.length-1;while(lo<hi){const m=(lo+hi)>>1;if(cum[m]<u)lo=m+1;else hi=m}const t=ls[lo];
- await p.click('[data-a="reset"]');
- for(const x of xs)await p.click(`polygon[data-i="${x}"]`);
- await p.click('[data-a="hint"]');
- for(let step=0;step<60;step++){
-  const t0=Date.now();await p.waitForFunction(()=>!S.busy,null,{timeout:300000});const w=Date.now()-t0;maxWait=Math.max(maxWait,w);if(step==0)firstWait=Math.max(firstWait,w);
-  
-  const st=await p.evaluate(()=>({done:found().length>=3,q:pend()[0],rec:S.rec}));
-  if(st.done)break;
-  if(st.q!==undefined){const on=await p.evaluate(({q,t})=>NB[q].some(j=>t.includes(j)&&!found().includes(j)),{q:st.q,t});await p.click(on?'[data-a="Q:h"]':'[data-a="Q:b"]');continue}
-  if(st.rec==null||st.rec<0)throw new Error('no rec g='+g);
-  const truth=await p.evaluate(({i,t})=>t.includes(i)?'f':NB[i].some(j=>t.includes(j)&&!found().includes(j))?'h':'b',{i:st.rec,t});
-  await p.click(`polygon[data-i="${st.rec}"]`);
-  if(await p.evaluate(()=>S.sel!=null)){const m=await p.$(`#msg button[data-a="${truth}"]`);if(!m)throw new Error('truth button missing');await m.click()}}
- const c=await p.evaluate(()=>clicks());rows[g]=c;if(c===sim[g])match++}}));
-console.log(JSON.stringify({exhaustive:!EXOFF,games,matchSim:match,ui:rows.join(','),sim:sim.slice(0,games).join(','),firstMoveWaitMs:firstWait,maxWaitMs:maxWait,dbg:[...dbgs],sent,errs:errs.slice(0,5)}));await b.close()})();
+// 화면 시험(verify/README 3번): 실제 화면(index.html)에서 모의 판(simx.js C, 씨앗 0부터)을 추천대로 눌러, 클릭 수가 시뮬레이션과 같은지·화면 오류가 없는지 봄. 화면 코드(js/·index.html)를 고친 뒤 매번(훅이 저절로)
+// 사용: node tools/table/verify/ui_plain.js [판 수=25] → 끝 줄 matchSim 25, errs [] 이고 종료 코드 0이면 통과. 모의 판은 여기서 simx.js를 불러 만듦
+//   판끼리 이어지지 않아 화면 3개를 띄워 나눠 누름. 폰에서 기다리는 시간(firstMoveWaitMs·maxWaitMs)을 재려면 JOBS=1 RATE=4(화면 하나, CPU 4배 느리게)
+// 누르기는 화면 안에서 함(25판 25초 → 3초). 진짜 마우스로 누르는 것·판 기록 보내기는 tools/page/page_fail.js. 바깥으로는 아무것도 안 나감(2026-12-22 시험 23판이 진짜 기록 시트에 들어간 뒤로)
+const path = require('path'), { execFile } = require('child_process'), { openPage, web, end } = require('../../test/page'), play = require('../../page/play'), ROOT = path.join(__dirname, '../../..');
+const games = +process.argv[2] || 25, JOBS = Math.min(games, +process.env.JOBS || 3), RATE = +process.env.RATE || 1;
+const sim = (from, n) => new Promise((z, bad) => execFile(process.execPath, [path.join(__dirname, 'simx.js'), 'C', from, n], { env: Object.assign({}, process.env, { PLAY: 1 }), maxBuffer: 1e8 }, (e, out) => e ? bad(e) : z(JSON.parse(out))));   // {res 클릭 수, play [✕ 칸들, 당첨 칸들]}
+(async () => {
+  const W = await web(ROOT), half = games >> 1, pages = Array.from({ length: JOBS }, () => openPage({}, { url: W.url, store: { dh_lang: 'ko' } })), S = await Promise.all([sim(0, half), sim(half, games - half)]);
+  const want = S.flatMap(s => s.res), list = S.flatMap(s => s.play), ui = [], errs = []; let next = 0, first = 0, most = 0;
+  await Promise.all(pages.map(async P => {
+    P = await P; if (RATE > 1) await (await P.c.newCDPSession(P.p)).send('Emulation.setCPUThrottlingRate', { rate: RATE });
+    for (let g; (g = next++) < games;) try { const r = await P.p.evaluate(play, list[g]); ui[g] = r[0]; first = Math.max(first, r[1]); most = Math.max(most, r[2]); } catch (e) { errs.push(g + '번째 판: ' + e.message.split('\n')[0]); }
+    errs.push(...P.errs, ...P.said.filter(t => !/net::ERR_|Failed to load resource/.test(t)));
+  }));
+  const match = want.filter((n, g) => n === ui[g]).length;
+  console.log(JSON.stringify({ games, matchSim: match, ui: ui.join(), sim: want.join(), firstMoveWaitMs: Math.round(first), maxWaitMs: Math.round(most), errs: errs.slice(0, 5) })); await end(match === games && !errs.length ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

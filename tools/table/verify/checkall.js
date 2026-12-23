@@ -45,8 +45,7 @@ const timer=setInterval(tick,5000);
  const t2=Promise.all(['chkK.js','verify/chk4.js','verify/chk5.js'].map(f=>run([js(f)]).then(r=>{const j=lastJSON(r.so);return{f:path.basename(f,'.js'),bad:j?(Array.isArray(j.bad)?j.bad.length:j.bad):'오류'}})))
   .then(a=>{R[2]={pass:a.every(x=>x.bad===0),msg:a.map(x=>x.f+' bad '+x.bad).join(', ')}});
  let hasPW=true;try{require.resolve('playwright',{paths:[V]})}catch(e){hasPW=false}
- const t3=hasPW?Promise.all([run([js('verify/simx.js'),'C','0','25'],{},path.join(OUT,'tNC.0.json')),run([js('verify/simx.js'),'C','25','5'],{},path.join(OUT,'tNC.1.json'))])
-  .then(()=>run([js('verify/ui_plain.js'),'25'],{SIMF:'tNC'})).then(r=>{const j=lastJSON(r.so);
+ const t3=hasPW?run([js('verify/ui_plain.js'),'25']).then(r=>{const j=lastJSON(r.so);
    R[3]={pass:!!j&&j.matchSim===25&&j.errs.length===0,msg:j?'matchSim '+j.matchSim+'/25, errs '+j.errs.length+(j.errs.length?' ('+j.errs[0]+')':''):'실행 오류: '+r.se.trim().split('\n').slice(-2).join(' ')}})
   :Promise.resolve(R[3]={pass:false,msg:'playwright 없음 — tools/table에서 npm install && npx playwright install chromium'});
   // 4a: 판별 클릭(kiboV 출력 3번째 칸)을 짝지어 비교 → 유의하게 나쁘지 않으면(z < 2) 통과. 출력은 out/kibo.old.txt, out/kibo.new.txt

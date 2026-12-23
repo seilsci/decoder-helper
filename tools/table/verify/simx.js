@@ -1,4 +1,5 @@
 // 모드 비교 시뮬레이션: node simx.js <C|A|B|U> <start> <count>  (D=<js 폴더>/로 다른 버전 js)
+//  PLAY=1이면 판마다 [✕ 칸, 당첨 칸]도 냄(play — 화면 시험 ui_plain.js가 그대로 누름)
 //  C = 지금 화면(시작 표 openRec, 없으면 deepRec) / A = 시작 표 없이 deepRec(확정 칸 → 롤아웃 + 모델 가중치 PF) / B = 확정 칸 아니면 롤아웃 + PF(✕ 쌍별 보정 없음) / U = 확정 칸 아니면 롤아웃 균등(참고용)
 // 판 생성: ✕ = 실제 기록(records.json xw)의 쌍별 빈도, 당첨 3칸 = 칸별 당첨률의 곱에 비례(YMODE: rate(기본) = 실제 당첨 횟수/노출 판 수, u = 균등, pf = 모델 가중치 PF)
 const fs=require('fs'),vm=require('vm');const D=process.env.D||require('path').resolve(__dirname,'../../../js')+'/';
@@ -32,9 +33,9 @@ function game(g,variant){
   const m0=Date.now();let rec=key&&CACHE.has(key)?CACHE.get(key):REC[variant]();if(key)CACHE.set(key,rec);MV.push(Date.now()-m0);
   if(rec<0||state(rec)!='c')throw new Error('bad rec '+rec+' g='+g);
   addObs(rec,truth(rec))}
- return[clicks(),k]}
+ return[clicks(),k,[xs,t]]}
 `,ctx);
-const res=[],ks=[];const t0=Date.now();
-for(let g=start;g<start+count;g++){const[c,k]=vm.runInContext(`game(${g},${JSON.stringify(variant)})`,ctx);res.push(c);ks.push(k)}
+const res=[],ks=[],play=[];const t0=Date.now();
+for(let g=start;g<start+count;g++){const[c,k,xt]=vm.runInContext(`game(${g},${JSON.stringify(variant)})`,ctx);res.push(c);ks.push(k);if(process.env.PLAY)play.push(xt)}
 const mv=vm.runInContext('MV',ctx).sort((a,b)=>a-b);
-console.log(JSON.stringify({variant,start,count,mean:res.reduce((a,b)=>a+b)/count,ms:Date.now()-t0,p99:mv[Math.floor(mv.length*.99)],max:mv[mv.length-1],res,ks}));
+console.log(JSON.stringify({variant,start,count,mean:res.reduce((a,b)=>a+b)/count,ms:Date.now()-t0,p99:mv[Math.floor(mv.length*.99)],max:mv[mv.length-1],res,ks,play:process.env.PLAY?play:undefined}));

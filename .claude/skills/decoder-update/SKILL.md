@@ -33,9 +33,9 @@ description: 디코더 헬퍼(decoder-helper)에서 새 판 기록을 받아 ①
 - 일반 화면의 칸 확률은 항상 균등(`shownP`), 가중치는 `?w=1`일 때만 — 바꾸지 않음.
 - 10초 미만 판은 보내지 않음(REC_MIN_MS) — 그대로.
 - 확인(모두 통과해야 main):
-  1. `node tools/table/verify/simx.js C 0 25 > tools/table/verify/out/tNC.0.json && node tools/table/verify/simx.js C 25 5 > tools/table/verify/out/tNC.1.json && SIMF=tNC node tools/table/verify/ui_plain.js 25 | tail -1` → matchSim 25/25, errs []
-  2. 언어를 건드렸으면 `node tools/page/serve.js . 8771 &` → `node tools/page/lang.test.js http://localhost:8771` "모두 통과"
-  3. 속도를 고쳤으면 notes/08 3번 순서(전·후 lh.sh, 반드시 serve.js로)
+  1. `node tools/page/page_fail.js` → "모두 통과"(기록 서버·파일이 안 될 때, 언어, 새 판) · 추천 계산을 건드렸으면 `node tools/table/eng_same.js`
+  2. `node tools/table/verify/ui_plain.js 25` → matchSim 25/25, errs []
+  3. 속도를 고쳤으면 notes/08 3번 순서(전·후를 나란히 재는 lighthouse.js)
 - apps-script/를 고쳤으면 main push로 Actions가 같은 배포를 새 버전으로(“새 배포” 금지). 결과 `gh api 'repos/seilsci/decoder-helper/actions/runs?per_page=1'`.
 
 ## 5. 올리기·기록
