@@ -1,4 +1,5 @@
 /* 화면 / 입력 — 상태(S), 기록 전송(track), 이어하기(저장·복원), 언어 선택창, 그리기(render), 탭·버튼 처리. 맨 끝에서 저장된 판을 복원한 뒤 render()로 시작 */
+/* global ti, lg, bd, tl, bh, bu, br, msg, cn, ov, st */ /* index.html의 id로 바로 부르는 칸(올리기 전 파일 점검이 '없는 이름'으로 안 보게) */
 /* 언어 검색용 국가 코드: lang.js의 LC와 lang2.js의 LC2를 합쳐서 사용 (언어코드 -> [ISO alpha-2, alpha-3, 숫자]). 언어를 추가할 때는 lang.js / lang2.js 쪽에 넣음 */
 const LCODES=(typeof LC!=='undefined')?LC:{}; /* 국가 코드는 lang.js의 LC를 그대로 사용 */
 const mergeLC2=()=>{if(typeof LC2!=='undefined')for(const k in LC2)LCODES[k]=[...new Set((LCODES[k]||[]).concat(LC2[k]))]}; /* lang2.js가 이미 이어 붙였어도 중복 없이 */

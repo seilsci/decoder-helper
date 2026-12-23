@@ -1,7 +1,7 @@
 // 화면 계산기(js/rollout.js rollEngine)가 기준 계산기(eng.js, 느리지만 풀어 쓴 것)와 같은 답인지: 칸마다 기대 클릭 수까지 한 비트도 안 다른지 견줌
 // 언제: rollout.js·eng.js·prior.js·algorithm.js를 고쳤을 때 — push 때 훅이 저절로. 표 만들기(pol.js·gen.js)도 화면 계산기를 그대로 쓰므로 이것이 그 바탕
 // 쓰는 법: node tools/table/eng_same.js [판 수 = 50] [씨앗 = 5]   통과 기준: '모두 같음', 종료 코드 0. 큰 판까지는 MAXL=4000(남은 배치 수, 기본 100)
-const E=require('./eng.js'),{load,PAIRS}=require('./app.js'),A=load(),{on,run,obs}=A,[GAMES=50,SEED=5]=process.argv.slice(2).map(Number),MAXL=+process.env.MAXL||100;
+const E=require('./eng.js'),{load,PAIRS}=require('./app.js'),A=load(),{on,run}=A,[GAMES=50,SEED=5]=process.argv.slice(2).map(Number),MAXL=+process.env.MAXL||100;
 let seed=SEED,n=0,warn=0;const bad=[],EN=new Map(),PF=run('PF'),key=run('rollKey'),make=run('pw=>rollEngine(NB,T,pw&&Array.from(pw),rollSP(pw))'),weightsFor=run('rollPW');
 const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648,pick=a=>a[Math.floor(rnd()*a.length)];
 const pair=pw=>{const k=key(pw);if(!EN.has(k))EN.set(k,[make(pw),E.makeEngine({PW:pw&&Array.from(pw),SP:pw&&Array.from(on.rollSP(pw))})]);return EN.get(k)};
