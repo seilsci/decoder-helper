@@ -3,16 +3,9 @@
 // 가설 특징을 하나씩 더해 3겹 교차검증(판 번호 % 3) 로그우도 개선(nats)을 잼. ✕ 쌍이 같은 판은 분포가 같으므로 쌍별로 묶어 계산
 const fs=require('fs');
 const LAM=3,ITER=4000,TOL=1e-10;
-const RW=[8,9,8,9,8],ST=[0,8,17,25,34],C=[];RW.forEach((n,r)=>{for(let c=0;c<n;c++)C.push({r,x:r%2?c:c+.5})});
-const NB=C.map((a,i)=>C.map((_,j)=>j).filter(j=>{const b=C[j],dr=Math.abs(a.r-b.r),dx=Math.abs(a.x-b.x);return j!=i&&((dr==0&&dx==1)||(dr==1&&dx==.5))}));
-const D=NB.map((_,s)=>{const d=Array(42).fill(99);d[s]=0;const q=[s];while(q.length){const u=q.shift();for(const v of NB[u])if(d[v]>d[u]+1){d[v]=d[u]+1;q.push(v)}}return d});
-const T=[];for(let a=0;a<42;a++)for(let b=a+1;b<42;b++)for(let c=b+1;c<42;c++)T.push([a,b,c]);const NT=T.length;
-const TK=new Map(T.map((t,k)=>[t.join(','),k]));
-const idx=s=>{const[r,c]=s.split('-').map(Number);return ST[r-1]+c-1};
-const PAIRS=[9,10,11,12,13,15,18,19,20];
+const{C,DST:D,T}=require('../eng.js'),APP=require('../app.js'),NT=T.length,TK=new Map(T.map((t,k)=>[t.join(','),k])),PAIRS=APP.PAIRS.map(p=>p[0]);
 const REC=process.argv[2]&&!process.argv[2].startsWith('-')?process.argv[2]:require('path').join(__dirname,'../records.txt');
-const G=fs.readFileSync(REC,'utf8').split('\n').map(l=>l.trim()).filter(Boolean).map((l,n)=>{const m=l.match(/x\s*:\s*(\S+)\s+(\S+)\s+y\s*:\s*(\S+)\s+(\S+)\s+(\S+)/);
- const xs=[idx(m[1]),idx(m[2])].sort((a,b)=>a-b),ys=[idx(m[3]),idx(m[4]),idx(m[5])].sort((a,b)=>a-b);return{n,xs,ys,p:PAIRS.indexOf(xs[0]),y:TK.get(ys.join(',')),line:l}});
+const G=APP.records(fs.readFileSync(REC,'utf8')).map(({x,y,line},n)=>{const xs=x.slice().sort((a,b)=>a-b);return{n,xs,ys:y,p:PAIRS.indexOf(xs[0]),y:TK.get(y.join(',')),line}});
 const N=G.length;
 // 쌍별 후보 배치
 const LP=PAIRS.map(x=>Int32Array.from(T.map((t,k)=>k).filter(k=>!T[k].includes(x)&&!T[k].includes(41-x))));

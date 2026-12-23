@@ -5,14 +5,14 @@
 //   --last N         비교할 구간 = 끝 N판 (기본 전체의 25%)
 //   --from A --to B  구간을 판 번호(1부터)로 직접 지정(--last보다 우선)
 // 읽는 법: 칸별 당첨률 χ²가 칸 수(≈42)±9 안이면 같은 분포. ✕ 쌍 구성 효과가 실제 차이보다 훨씬 작으면 쌍 구성은 원인이 아님.
-const fs=require('fs'),path=require('path');
+const fs=require('fs'),path=require('path'),{records,cellName}=require('../app.js');
 const arg=(k,d)=>{const i=process.argv.indexOf('--'+k);return i<0?d:process.argv[i+1]};
 const recFile=arg('records',path.join(__dirname,'..','records.txt')),clkFile=arg('clicks',null);
-const R=[8,9,8,9,8],idx=s=>{const[r,c]=s.split('-').map(Number);return R.slice(0,r-1).reduce((a,b)=>a+b,0)+c-1},rc=i=>{let r=0,k=i;while(k>=R[r]){k-=R[r];r++}return[r,k]};
-const lines=fs.readFileSync(recFile,'utf8').split('\n').map(l=>l.trim()).filter(Boolean);
+const R=[8,9,8,9,8],rc=i=>cellName(i).split('-').map(v=>v-1);   // 칸 번호 → [줄, 칸] (0부터)
+const lines=records(fs.readFileSync(recFile,'utf8'));
 const D=clkFile?fs.readFileSync(clkFile,'utf8').split('\n').filter(Boolean).map(Number):null;
 if(D&&D.length!==lines.length){console.error('클릭 수 '+D.length+'개 ≠ 판 '+lines.length+'개 (같은 범위로 replay.js를 돌렸는지 확인)');process.exit(1)}
-const G=lines.map((l,i)=>{const m=l.match(/x : (\S+) (\S+) y : (\S+) (\S+) (\S+)/);return{i,x:m[1]+' '+m[2],xs:[m[1],m[2]].map(idx),ys:[m[3],m[4],m[5]].map(idx),D:D?D[i]:NaN}});
+const G=lines.map(({x,y},i)=>({i,x:x.map(cellName).join(' '),xs:x,ys:y,D:D?D[i]:NaN}));
 const n=G.length,a=arg('from')?+arg('from')-1:n-(+arg('last')||Math.round(n*.25)),b=arg('to')?+arg('to'):n;
 const Q=G.filter(g=>g.i>=a&&g.i<b),O=G.filter(g=>g.i<a||g.i>=b);
 const mean=v=>v.reduce((s,x)=>s+x,0)/v.length,se=v=>{const m=mean(v);return Math.sqrt(v.reduce((s,x)=>s+(x-m)**2,0)/v.length/v.length)};

@@ -64,7 +64,7 @@ if [ $MERGE_ONLY = 1 ]; then merge; exit $?; fi
 # 실행 중 표시(Windows 프로세스 번호): 끝나면 지움
 echo "$(cat /proc/$$/winpid 2>/dev/null || echo $$)" > master.pid; trap 'rm -f master.pid' EXIT
 
-say "===== master.sh 시작 $(date '+%Y-%m-%d %H:%M') ====="
+say "===== master.sh 시작 $(TZ=KST-9 date '+%Y-%m-%d %H:%M') ====="
 # ── 1. 판 기록 받기 → 확인 → 모델 맞춤 ──
 if [ $FETCH = 1 ]; then
  node fetch.js; rc=$?
@@ -86,7 +86,7 @@ kill $tk 2>/dev/null; wait $tk 2>/dev/null
 node progress.js done fit $(( $(now) - t )); say "모델 학습 완료"
 
 # 모델이나 계산 코드가 지난번과 다르면 지난 결과를 지우고 처음부터 (진행 표시 줄(PROG)만 바뀐 것은 무시)
-STAMP=$(cat "$ROOT/js/prior.js" "$ROOT/js/rollout.js" "$ROOT/js/algorithm.js" eng.js pol.js gen2.js gen4.js gen5.js genN.js fixpair.js | tr -d '
+STAMP=$(cat "$ROOT/js/prior.js" "$ROOT/js/rollout.js" "$ROOT/js/algorithm.js" eng.js app.js pol.js gen.js fixpair.js | tr -d '
 ' | grep -v PROG | sha1sum | cut -c1-16)
 if [ -d out2 ] && [ "$(cat run.stamp 2>/dev/null)" != "$STAMP" ]; then say "모델 또는 계산 코드가 바뀌어 지난 계산 결과를 지우고 처음부터 계산합니다."; mv -f prog/state.json state.keep.json 2>/dev/null; ./clean.sh >/dev/null; mkdir -p prog; mv -f state.keep.json prog/state.json 2>/dev/null; node progress.js reset; fi
 echo "$STAMP" > run.stamp
@@ -115,16 +115,16 @@ fixdepth(){ local n=$1 bad t
 
 # ── 2. OPENX1~3 ──
 mkdir -p out2
-step g2 "OPEN 1-3" out2/g2 node gen2.js
-node -e 'const fs=require("fs");const N=[{},{},{}];for(const p of [9,10,11,12,13,15,18,19,20]){const d=JSON.parse(fs.readFileSync("out2/g2."+p+".json"));["T1","T2","T3"].forEach((k,i)=>Object.assign(N[i],d.tables[k]))}fs.writeFileSync("out2/tables2.json",JSON.stringify(N))'
+step g2 "OPEN 1-3" out2/g2 node gen.js 2
+node -e 'const fs=require("fs");const N=[{},{},{}];for(const p of [9,10,11,12,13,15,18,19,20]){const d=JSON.parse(fs.readFileSync("out2/g2."+p+".json"));[1,2,3].forEach((k,i)=>Object.assign(N[i],d.T[k]))}fs.writeFileSync("out2/tables2.json",JSON.stringify(N))'
 node puttab.js "$R" >/dev/null || exit 1; say "OPEN 1-3 완료"
 # ── 3. OPENX4, 5 ──
 for n in 4 5; do mkdir -p out$n
- step g$n "OPEN $n" out$n/g$n node gen$n.js
+ step g$n "OPEN $n" out$n/g$n node gen.js $n
  fixdepth $n; node put45.js $n "$R" >/dev/null || exit 1; say "OPEN $n 완료"; done
 # ── 4. OPENX6~13 ──
 for n in 6 7 8 9 10 11 12 13; do mkdir -p out$n
- step g$n "OPEN $n" out$n/g$n node genN.js $n
+ step g$n "OPEN $n" out$n/g$n node gen.js $n
  fixdepth $n; say "OPEN $n 완료"; done
 # ── 5. 표 쓰기 + 기준선과 비교 ──
 say "표 쓰기·비교 진행중"; t=$(now)

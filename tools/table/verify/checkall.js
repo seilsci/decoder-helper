@@ -16,8 +16,8 @@ execFileSync('git',['-C',ROOT,'archive','-o',path.join(OUT,'old.tar'),OLD,'js'])
 const OLDJS=path.join(OLDD,'js')+'/';
 let total=0,done=0;const tick=()=>P&&P.tick('verify',done/Math.max(1,total));
 // 명령 실행 → 표준 출력 문자열
-// 동시에 JOBS개까지(기본 CPU 스레드 수 − 2)
-const JOBS=+process.env.JOBS||Math.max(2,require('os').cpus().length-2);let active=0;const waitq=[];
+// 동시에 JOBS개까지(기본: CPU 스레드 수, 9개 이상인 PC는 다른 일도 하게 2개 남김)
+const CPUS=require('os').cpus().length,JOBS=+process.env.JOBS||(CPUS>8?CPUS-2:CPUS);let active=0;const waitq=[];
 const slot=()=>active<JOBS?(active++,Promise.resolve()):new Promise(r=>waitq.push(r));const free=()=>{const r=waitq.shift();if(r)r();else active--};
 function run(args,env={},outFile){total++;return slot().then(()=>new Promise(res=>{let so='',se='';
  const ch=spawn(process.execPath,args,{cwd:ROOT,env:{...process.env,...env}});
@@ -42,8 +42,7 @@ const timer=setInterval(tick,5000);
   const kept=g.filter(d=>d.kept).map(d=>d.x),gn=g.filter(d=>!d.kept),bad=gn.filter(d=>!(d.gain.pf>0&&d.gain.real>0)).map(d=>d.x);
   R[1]={pass:g.length===9&&!bad.length,msg:g.length!==9?'cmp 결과 '+g.length+'/9쌍':bad.length?'손해 쌍 '+bad.join(','):(gn.length?'새 표 '+gn.length+'쌍 pf 최소 +'+Math.min(...gn.map(d=>d.gain.pf)).toExponential(2)+', real 최소 +'+Math.min(...gn.map(d=>d.gain.real)).toExponential(2):'새 표 0쌍')+(kept.length?', 이전 표 유지 '+kept.join(','):'')}}
  // 2~4 병렬
- const t2=Promise.all(['chkK.js','verify/chk4.js','verify/chk5.js'].map(f=>run([js(f)]).then(r=>{const j=lastJSON(r.so);return{f:path.basename(f,'.js'),bad:j?(Array.isArray(j.bad)?j.bad.length:j.bad):'오류'}})))
-  .then(a=>{R[2]={pass:a.every(x=>x.bad===0),msg:a.map(x=>x.f+' bad '+x.bad).join(', ')}});
+ const t2=run([js('chktab.js')]).then(r=>{const j=lastJSON(r.so);R[2]={pass:r.code===0&&!!j&&j.bad===0,msg:j?'열쇠 '+j.keys+'·넷째 다섯째 수 '+j.moves+' 맞음, bad '+j.bad+(j.bad?' ('+j.sample[0]+')':''):'실행 오류: '+r.se.trim().split('\n').slice(-1)[0]}});
  let hasPW=true;try{require.resolve('playwright',{paths:[V]})}catch(e){hasPW=false}
  const t3=hasPW?run([js('verify/ui_plain.js'),'25']).then(r=>{const j=lastJSON(r.so);
    R[3]={pass:!!j&&j.matchSim===25&&j.errs.length===0,msg:j?'matchSim '+j.matchSim+'/25, errs '+j.errs.length+(j.errs.length?' ('+j.errs[0]+')':''):'실행 오류: '+r.se.trim().split('\n').slice(-2).join(' ')}})
@@ -54,7 +53,7 @@ const timer=setInterval(tick,5000);
   const s=pz(o,n);R['4a']={pass:true,info:true,msg:'(참고) '+s.N+'판: 이전 '+s.avg(o).toFixed(3)+' → 새 '+s.avg(n).toFixed(3)+' (차이 '+(s.m>=0?'+':'')+s.m.toFixed(3)+' ± '+s.se.toFixed(3)+', z='+s.z.toFixed(2)+')'}});
  // 4b: 모델 분포 B4N판(기본 20000)을 1250판 묶음으로, 이전/새 같은 시드 → 유의하게 나으면(z < −1.96) 통과
  const B4N=+process.env.B4N||20000,starts=[];for(let s=0;s<B4N;s+=1250)starts.push(s);
- const sim2=d=>Promise.all(starts.map(s=>run([js('verify/simx2.js'),'C',String(s),String(Math.min(1250,B4N-s))],{YMODE:'m',...(d?{D:d}:{})}).then(r=>lastJSON(r.so))))
+ const sim2=d=>Promise.all(starts.map(s=>run([js('verify/simx.js'),'C',String(s),String(Math.min(1250,B4N-s))],{YMODE:'m',...(d?{D:d}:{})}).then(r=>lastJSON(r.so))))
   .then(a=>a.some(x=>!x)?null:a.flatMap(x=>x.res));
  const t4b=Promise.all([sim2(OLDJS),sim2(null)]).then(([o,n])=>{if(!o||!n){R['4b']={pass:false,msg:'실행 오류'};return}
   DIST={N:n.length,old:o,new:n};const s=pz(o,n);R['4b']={pass:s.z<2,msg:'모델 분포 '+s.N+'판: 이전 '+s.avg(o).toFixed(3)+' → 새 '+s.avg(n).toFixed(3)+' (차이 '+s.m.toFixed(3)+' ± '+s.se.toFixed(3)+', z='+s.z.toFixed(2)+', 2보다 작아야 함)'}});

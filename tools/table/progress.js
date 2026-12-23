@@ -9,6 +9,7 @@
 //   node progress.js done <단계> [초]  — 단계 끝 표시 (초를 주면 걸린 시간으로 기록)
 //   node progress.js tick <단계>       — 진행 줄 갱신만 (runpar를 거치지 않는 단계용)
 //   node progress.js save             — 이번 실행에서 잰 단계별 시간을 steptimes.json에 씀
+process.env.TZ='Asia/Seoul';   // 시각은 늘 한국 시간(클라우드 컴퓨터는 UTC)
 const fs=require('fs'),path=require('path'),os=require('os');
 const DIR=path.join(__dirname,'prog'),SF=path.join(DIR,'state.json'),TF=path.join(__dirname,'steptimes.json');
 const DEPTHS=[4,5,6,7,8,9,10,11,12,13];

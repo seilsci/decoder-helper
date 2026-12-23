@@ -4,8 +4,8 @@ const PAIRS={9:'9,32',10:'10,31',11:'11,30',12:'12,29',13:'13,28',15:'15,26',18:
 const toKey=(xk,obs)=>xk+'|'+obs.split(',').map(t=>{const m=/^(\d+)([bhfr])([01]?)$/.exec(t);if(!m)throw t;return m[2]=='r'?'r'+m[3]:m[1]+'|'+m[2]}).join('|');
 let add='',stat=[];const DROP=fs.existsSync(__dirname+'/drops.json')?JSON.parse(fs.readFileSync(__dirname+'/drops.json')):{};
 for(let n=6;n<=D;n++){const T={};let full=0;
- for(const x in PAIRS){const d=JSON.parse(fs.readFileSync(__dirname+'/out'+n+'/g'+n+'.'+x+'.json'));full+=Object.keys(d.T4).length;
-  const dr=(DROP[n]&&DROP[n][x])||[];for(const l of d.log)if(l.best!==l.cur&&!dr.includes(l.obs)){const k=toKey(PAIRS[x],l.obs);if(d.T4[k]!==l.best)throw new Error('key mismatch '+k);T[k]=l.best}}
+ for(const x in PAIRS){const d=JSON.parse(fs.readFileSync(__dirname+'/out'+n+'/g'+n+'.'+x+'.json'));full+=Object.keys(d.T[n]).length;
+  const dr=(DROP[n]&&DROP[n][x])||[];for(const l of d.log)if(l.best!==l.cur&&!dr.includes(l.obs)){const k=toKey(PAIRS[x],l.obs);if(d.T[n][k]!==l.best)throw new Error('key mismatch '+k);T[k]=l.best}}
  const e=Object.entries(T).map(([k,v])=>JSON.stringify(k)+':'+v),L=[];for(let i=0;i<e.length;i+=3)L.push(e.slice(i,i+3).join(','));
  add+=`const OPENX${n}={\n${L.join(',\n')}};\n`;stat.push(n+':'+Object.keys(T).length+'/'+full)}
 if(s.includes('OPENXD'))throw 'exists';

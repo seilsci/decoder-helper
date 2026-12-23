@@ -1,5 +1,5 @@
-// 실험용 엔진: rollout.js의 rollEngine과 같은 계산 + (1) 기본 정책 점수 교체 (2) 평가 가중치 분리
-// makeEngine({PW, SP, score, topK, deep}) → {decide(st,L), values(st,L) 칸마다 [칸, 기대 클릭 수], baseExact(x,EW), memo, exactValue(st,L), qExact(st,L,t), baseCost(st,L)} (평가 가중치 EW는 baseExact에 따로 줌)
+// 기준·실험용 계산기: rollout.js의 rollEngine과 같은 계산을 풀어 쓴 것(느림) + (1) 기본 정책 점수 교체 (2) 평가 가중치 분리. 화면 계산기가 이것과 같은지 eng_same.js가 견줌
+// makeEngine({PW, SP, TW 배치 가중치를 직접 줄 때(분석용), score, topK, deep}) → {decide(st,L), values(st,L) 칸마다 [칸, 기대 클릭 수], baseExact(x,EW), memo, exactValue(st,L), qExact(st,L,t), baseCost(st,L)} (평가 가중치 EW는 baseExact에 따로 줌)
 const N=42,GIFTS=3;
 const ROWS=[8,9,8,9,8],C=[];ROWS.forEach((n,r)=>{for(let c=0;c<n;c++)C.push({r,x:r%2?c:c+.5})});
 const NB=C.map((a,i)=>C.map((_,j)=>j).filter(j=>{const b=C[j],dr=Math.abs(a.r-b.r),dx=Math.abs(a.x-b.x);return j!=i&&((dr==0&&dx==1)||(dr==1&&dx==.5))}));
@@ -39,7 +39,7 @@ const SCORES={
 function weights(PW,SP){const TW=new Float64Array(NT);for(let k=0;k<NT;k++){const[a,b,c]=T[k];TW[k]=(PW?PW[a]*PW[b]*PW[c]:1)*spf(SP,a,b)*spf(SP,a,c)*spf(SP,b,c)*sdf(SP,a,b,c)*zdf(SP,a,b,c)*zif(SP,a,b,c)*zrf(SP,a,b,c)}
  if(SP&&SP.length>10){let M=0;for(let k=0;k<NT;k++)M+=TW[k];M/=NT;for(let i=10;i<SP.length;i++)TW[SP[i]]+=SP[9]*M}return TW}
 function makeEngine(o){
- const PW=o.PW,SP=o.SP||null,TW=weights(PW,SP);
+ const PW=o.PW,SP=o.SP||null,TW=o.TW||weights(PW,SP);
  const score=o.score||SCORES.cur,TOPK=o.topK??6,DEEP=o.deep??2500,EPS=1e-12;
  function split(st,L,t,ctx){const wn=warnNb(t,ctx),bk=[];for(let i=0;i<L.length;i++){const k=L[i],c=outcome(k,t,ctx,wn);let g=bk[c];if(!g)bk[c]=g={code:c,ls:[],w:0};g.ls.push(k);g.w+=TW[k]}return bk.filter(g=>!!g)}
  function child(st,t,code,ctx){const s=st.slice();applyStates(s,t,code,warnNb(t,ctx));return s}
@@ -99,4 +99,4 @@ function makeEngine(o){
  /* 칸 t를 누른 뒤 최적으로 진행할 때의 값 */
  const qExact=(st,L,t)=>costAfter(st,L,t,exactValue);
  return{decide,values:(st,L)=>decide0(st,L,1),baseExact,memo,exactValue,qExact,baseCost:(st,L)=>baseCost(st,L)}}
-module.exports={makeEngine,weights,spf,sdf,zdf,SCORES,NB,T,N,ctxOf,warnNb,outcome,applyStates,hashKey};
+module.exports={makeEngine,weights,spf,sdf,zdf,SCORES,C,NB,DST,T,N,ctxOf,warnNb,outcome,applyStates,hashKey};
