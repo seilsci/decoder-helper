@@ -20,7 +20,7 @@ const LATE = new Map(), older = (p, sec) => { LATE.set(p, (LATE.get(p) || 0) + s
 const start = (p, n) => p.evaluate(play, [X, T, n]), rest = (p, t) => p.evaluate(play, [null, t || T]);   // 새 판을 n수까지 · 하던 판을 끝까지
 async function game(p, o) { o = Object.assign({ sec: 40, t: T }, o); await p.evaluate(play, [X, o.t, 0]); await older(p, o.sec); await rest(p, o.t); }   // 새 판을 sec초 동안 추천대로
 const line = (x, t) => { const lab = i => { const w = [8, 9, 8, 9, 8]; let r = 0; while (i >= w[r]) i -= w[r++]; return (r + 1) + '-' + (i + 1); }, s = a => a.slice().sort((p, q) => p - q).map(lab).join(' '); return 'x : ' + s(x) + ' y : ' + s(t); };
-const sent = (P, n) => wait(P.p, () => true).then(async () => { for (let i = 0; i < 160 && P.by.dc.length < n; i++) await nap(25); return P.by.dc.length >= n; });
+const until = async f => { for (let i = 0; i < 160 && !f(); i++) await nap(25); return f(); }, sent = async (P, n) => { const ok = await until(() => P.by.dc.length >= n); await P.idle(); return ok; };   // n번째 기록을 보내고 서버가 다 적을 때까지
 
 runAll([
   async log => {   // 기록
@@ -69,7 +69,7 @@ runAll([
     const W = await web(ROOT), P = await open(W, { quick: { 1500: 20, 2500: 50 }, init: () => { sessionStorage.setItem('dh_cc', 'KR'); sessionStorage.setItem('dh_ip', '0a1b2c'); window.__born = Math.random(); } }), { p } = P, step = stepOf(log, P), born = () => p.evaluate(() => window.__born), next = UI.replace("APP_REV='" + REV + "'", "APP_REV='9999'");
     await step('새 판: 판 도중에는 안 바꾸고, 끝나면 기록을 보낸 뒤 바꿈(한 번만)', async () => {
       await start(p, 1); const a = await born(); W.bad['js/ui.js'] = '<html>구글 오류'; await p.evaluate(() => updCheck()); eq(await p.evaluate(() => updTarget), null, '오류 쪽이면'); W.bad['js/ui.js'] = next; await p.evaluate(() => updCheck()); await nap(150); eq([await born(), await p.evaluate(() => !!updW)], [a, true], '판 도중 [그대로, 끝나기를 기다리는 중]');
-      await older(p, 40); await rest(p); if (!await wait(p, b => window.__born !== b, a, 8000)) return '끝나도 안 바뀜'; eq(P.rows('data').map(r => r[0]), [line(X, T)], '바뀌기 전에 보낸 기록'); await p.waitForFunction(() => typeof S !== 'undefined' && S); eq(await p.evaluate(() => S.mode), 'setup', '바뀐 뒤');
+      await older(p, 40); await rest(p); if (!await wait(p, b => window.__born !== b, a, 8000)) return '끝나도 안 바뀜'; eq(P.by.dc.length, 1, '바뀌기 전에 보낸 수'); await P.idle(); eq(P.rows('data').map(r => r[0]), [line(X, T)], '바뀌기 전에 보낸 기록'); await p.waitForFunction(() => typeof S !== 'undefined' && S); eq(await p.evaluate(() => S.mode), 'setup', '바뀐 뒤');
       const c = await born(); await P.idle(); await p.route(/js\/ui\.js\?t=/, r => r.fulfill({ contentType: 'text/javascript', body: UI.replace("APP_REV='" + REV + "'", "APP_REV='7777'") }));   // 서버에는 새 판인데 받은 파일은 아직 옛것일 때(반영이 늦음)
       await p.evaluate(() => { updCheck(); }); if (!await wait(p, x => window.__born !== x && typeof updCheck === 'function', c, 5000)) return '두 번째 새 판에 안 바뀜'; const d = await born(); await P.idle(); await p.evaluate(() => updCheck()); await nap(150); await P.idle(); eq(await born(), d, '같은 판으로 또 새로고침');
     });
@@ -78,7 +78,7 @@ runAll([
   async log => {   // 새 판 + 국가를 늦게 받을 때도 기록이 먼저
     const W = await web(ROOT), P = await open(W, { quick: true, init: () => { window.__born = Math.random(); } }), { p } = P, step = stepOf(log, P); await p.route(/country\.is|ipwho|1\.1\.1\.1|ipify/, () => { });   // 답이 끝내 안 옴
     await step('새 판: 국가를 기다리는 동안에도 기록을 보낸 뒤에 새로고침', async () => {
-      await start(p, 1); const a = await p.evaluate(() => window.__born); W.bad['js/ui.js'] = UI.replace("APP_REV='" + REV + "'", "APP_REV='9999'"); await p.evaluate(() => updCheck()); await older(p, 40); await rest(p); if (!await wait(p, b => window.__born !== b, a, 9000)) return '안 바뀜'; eq(P.rows('data').map(r => r[0]), [line(X, T)], '바뀌기 전에 보낸 기록');
+      await start(p, 1); const a = await p.evaluate(() => window.__born); W.bad['js/ui.js'] = UI.replace("APP_REV='" + REV + "'", "APP_REV='9999'"); await p.evaluate(() => updCheck()); await older(p, 40); await rest(p); if (!await wait(p, b => window.__born !== b, a, 9000)) return '안 바뀜'; eq(P.by.dc.length, 1, '바뀌기 전에 보낸 수'); await until(() => P.rows('data').length); eq(P.rows('data').map(r => r[0]), [line(X, T)], '바뀌기 전에 보낸 기록');
     });
     await P.close(); W.close();
   },
