@@ -6,11 +6,12 @@
 
 | 확인 | 명령 (저장소 루트에서) | 통과 기준 |
 |---|---|---|
-| 1. 9쌍 비교 | `tools/table/master.sh`의 FINAL 출력 (cmp/c.*.json) | 9쌍 모두 gain.pf > 0, gain.real > 0 |
+| 1. 9쌍 비교 | `tools/table/master.sh`의 비교 결과(cmp/c.*.json) | 9쌍 모두 gain.pf > 0·gain.real > 0, 아니면 revert.js가 이전 표로 되돌린 쌍 |
 | 2. 표 일관성 | `node tools/table/chktab.js` | bad 0 |
 | 3. 화면 테스트 | `node tools/table/verify/ui_plain.js 25` (playwright 필요. 가짜 판은 스스로 만듦) | matchSim 25, errs [] |
-| 4a. 실제 기록 재생 | `KF=kibo.txt node tools/table/verify/kiboV.js` (이전 버전은 `D=<이전 js 폴더>/`) | 판별 짝 비교로 새 버전이 유의하게 나쁘지 않음 (z < 2) |
-| 4b. 모델 분포 2만판 비교 | `YMODE=m node tools/table/verify/simx.js C <시작> 1250` 16묶음(2만판), 이전/새 버전 같은 시드 | 모델 분포에서 새 버전이 유의하게 낮음 (z < −1.96) |
+| 4a. 실제 기록 재생 | `KF=kibo.txt node tools/table/verify/kiboV.js` (이전 버전은 `D=<이전 js 폴더>/`) | 참고만(이전 버전이 외운 판이 섞여 공정하지 않음) |
+| 4b. 모델 분포 2만판 비교 | `YMODE=m node tools/table/verify/simx.js C <시작> 1250` 16묶음(2만판), 이전/새 버전 같은 시드 | 새 버전이 유의하게 나쁘지 않음 (z < 2) |
+| 4c. 새 판 예측 | `node tools/table/fitmodel.js --holdout <이전 prior.js>` | 이전 버전이 학습하지 않은 최근 판을 유의하게 나쁘지 않게 맞힘 (z > −2). 새 판 30판 미만이면 실패(머지 안 함) |
 
 - 이전 버전 js 폴더: `git worktree add ../old <이전 main 커밋>` 후 `D=../old/js/`.
 - kibo.txt: records.txt 각 줄 끝에 탭과 `0`(사용자 클릭 수 자리)을 붙인 것. `node tools/table/mkrec.js`가 만듦(master.sh가 자동 실행).

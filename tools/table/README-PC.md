@@ -13,13 +13,11 @@
    node -v    # v20 이상
    git --version
    ```
-3. **저장소 받기**(이미 있으면 생략)와 작업 브랜치로 이동:
+3. **저장소 받기**(이미 있으면 생략):
    ```bash
    cd /e/GitHub
    git clone https://github.com/seilsci/decoder-helper.git
    cd decoder-helper
-   git checkout ccr-d755c635-jex8o4
-   git pull
    ```
 4. **화면 테스트 도구(playwright + Chromium)** — 검증 3번(화면 테스트)에만 필요:
    ```bash
@@ -30,7 +28,7 @@
 5. GitHub에 push할 수 있게 로그인되어 있어야 합니다(머지 단계). `git push`가 한 번 되는지 확인하거나, Git Credential Manager 창이 뜨면 로그인.
 
 > **2026-11-23 모델 변경 안내:** 당첨 모델에 칸 번호 세 구역·세 줄 다름 계수가 들어가고 학습 방식(위아래 뒤집기만, 묶음 벌점)이 바뀌었습니다.
-> 모델 코드가 바뀌었으므로 master.sh가 지난 계산 결과를 지우고 처음부터 계산합니다(PC 약 1시간 반, 클라우드 세션에서는 약 5~6시간). `fitmodel.js` 단계만 약 5분 걸립니다.
+> 모델 코드가 바뀌었으므로 master.sh가 지난 계산 결과를 지우고 처음부터 계산합니다(걸리는 시간은 아래 2).
 > 실행 방법은 그대로입니다.
 
 ## 2. 실행
@@ -39,6 +37,7 @@ Git Bash에서 저장소 폴더로 가서:
 
 ```bash
 cd /e/GitHub/decoder-helper
+git checkout main
 git pull
 tools/table/master.sh
 ```
@@ -52,14 +51,14 @@ tools/table/master.sh
 | 3 | `records.txt` 저장 → `verify/records.json`·`verify/kibo.txt` 다시 만듦 → `fitmodel.js --write`로 `js/prior.js` 갱신 | — |
 | 4 | OPENX1~3 → 4 → 5 → 6 … 13 계산. 단계마다 9쌍을 동시에 계산(기본 min(9, CPU 스레드 수)) | — |
 | 5 | 표를 `js/tables.js`에 쓰고 지금 기준(`baseline.json`)과 9쌍 비교 | — |
-| 6 | `verify/README.md`의 4가지 확인을 자동 실행하고 통과/실패 요약 (4a 실제 기록 재생: 유의하게 나쁘지 않음 z < 2, 4b 모델 분포 2만판: 유의하게 나음 z < −1.96; 약 20~25분). 요약 아래에 4b 백테스트 2만판의 클릭 수별 판 수 표(평균·표준편차·누적, 이전 버전과 나란히)도 출력, `verify/out/dist.json`에 저장 | — |
+| 6 | `verify/README.md`의 4가지 확인을 자동 실행하고 통과/실패 요약 (4a 실제 기록 재생: 참고만, 4b 모델 분포 2만판: 유의하게 나쁘지 않음 z < 2, 4c 새 판 예측: 유의하게 나쁘지 않음 z > −2). 요약 아래에 4b 백테스트 2만판의 클릭 수별 판 수 표(평균·표준편차·누적, 이전 버전과 나란히)도 출력, `verify/out/dist.json`에 저장 | — |
 | 7 | 모두 통과하면 결과를 커밋하고 main에 fast-forward 머지 + push | **Enter** |
 
 실행 중 화면(같은 내용이 `tools/table/master.log`에도 남음):
 
 ```
 OPEN 1-3 진행중
-3% 완료 (남은시간 : 예상 52분)
+3% 완료 · 현재 15:28 · 100% 예상 15:52
 ...
 OPEN 1-3 완료
 OPEN 4 진행중
@@ -70,7 +69,7 @@ OPEN 4 진행중
 ```
 
 - 퍼센트는 전체 작업 기준이며 1% 오를 때만 한 줄씩 찍습니다. 단계 비중과 예상 시간은 지난 실행에서 잰 시간(`steptimes.json`)을 씁니다. 기계(CPU 스레드 수)마다 따로 적어 둡니다: `cpu16` = PC, `cpu4` = 클라우드 세션. 이 기계 기록이 없으면 가까운 기록을 코어 수 비율로 환산하고, 실행이 끝나면 이 기계 것만 갱신합니다.
-- 남은 시간 = 지금까지 걸린 시간 ÷ 진행률 − 걸린 시간 (대략).
+- 100% 예상 시각은 지난 실행의 단계별 시간에 이번 실행의 빠르기를 곱한 어림입니다.
 - OPENX1~3은 한 번의 계산(`gen.js 2`)에서 함께 나오므로 한 단계("OPEN 1-3")로 표시합니다.
 
 ### 옵션

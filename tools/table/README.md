@@ -21,14 +21,15 @@
 7. 단계마다 9쌍의 기대 클릭이 늘어나는 쌍이 있으면 `fixpair.js`가 손해 칸을 찾아 `drops.json`에 기록. 그 칸은 롤아웃 선택을 그대로 씀
 8. `apply.js`: OPENX6~13(롤아웃과 다른 칸만)과 OPENXD를 tables.js 끝에 붙임
 9. `cmp.js`: `baseline.json`(지금 main의 표)과 새 표를 비교 → `cmp/c.<x>.json`. `mkbase.js`: 새 표를 `baseline.next.json`으로
+   `revert.js`: 새 표가 낫지 않은 ✕ 쌍(`gain.pf`나 `gain.real`이 0 이하)은 그 쌍의 표를 이전 버전 것으로 되돌림
 10. `verify/checkall.js`: 머지 전 4가지 확인 자동 실행 → 통과/실패 요약, `verify/out/summary.json`
 11. 모두 통과하면 Enter 확인 후 `baseline.next.json` → `baseline.json`, 결과 커밋, main에 fast-forward 머지 + push
 
-진행 표시는 `progress.js`(전체 기준 %, 1% 오를 때만, 남은 시간 = 걸린 시간 ÷ 진행률). 각 gen 스크립트는 `prog.js`로 쌍별 진행률을 `prog/`에 씀. 단계 비중은 지난 실행에서 잰 `steptimes.json`.
+진행 표시는 `progress.js`(전체 기준 %, 1% 오르거나 1분마다, 지금 시각과 100% 예상 시각). 각 gen 스크립트는 `prog.js`로 쌍별 진행률을 `prog/`에 씀. 단계 비중은 지난 실행에서 잰 `steptimes.json`.
 
 ## 머지 전 확인
 
-- `cmp/c.*.json`: 9쌍 모두 `gain.pf > 0` 이고 `gain.real > 0` 이어야 함. 균등(`gain.uniform`)은 참고용.
+- `cmp/c.*.json`: 9쌍 모두 `gain.pf > 0` 이고 `gain.real > 0`이거나, revert.js가 이전 표로 되돌린 쌍(`kept`)이어야 함. 균등(`gain.uniform`)은 참고용.
 - `node tools/table/chktab.js`: OPENX4~13의 모든 키를 앱 상태로 되살렸을 때 `openRec()`이 표 값을 돌려주는지, 넷째·다섯째 수에서 만나는 상태가 모두 표에 있는지 확인. `bad: 0`이어야 함.
 - 위 확인과 `verify/README.md`의 나머지 확인은 `verify/checkall.js`가 자동으로 합니다. 머지할 때 `baseline.next.json`이 `baseline.json`이 되어 함께 커밋됩니다(다음 비교의 기준).
 
