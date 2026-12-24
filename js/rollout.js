@@ -120,6 +120,7 @@ function rollEngine(NBR,TT,W,MB=19){ /* NBR = 이웃 칸 목록(NB), TT = 트리
 
 /* 가중치는 ✕ 자리마다 다름 → 계산기·워커도 ✕ 자리마다 하나(열쇠 rollKey, 균등은 'u'). 자리가 바뀌면 새로 만들고 옛 것은 버림(메모리) */
 const rollXs=(wf,st)=>wf?st.flatMap((s,i)=>s==='x'?[i]:[]):null,rollKey=xs=>xs?xs.join():'u',rollEng=new Map();
+// 이 ✕ 자리의 계산기(자리가 바뀌면 앞 것을 버리고 새로 만듦)
 function rollDecideFor(wf,st){const xs=rollXs(wf,st),k=rollKey(xs);let d=rollEng.get(k);
  if(!d){if(xs)for(const key of[...rollEng.keys()])if(key!=='u')rollEng.delete(key);
   d=rollEngine(NB,T,xs&&wf(xs));rollEng.set(k,d)}

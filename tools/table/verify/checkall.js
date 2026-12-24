@@ -1,4 +1,5 @@
 // node checkall.js [이전 버전 git 커밋, 기본 origin/main] — README.md의 머지 전 4가지 확인을 한꺼번에 실행하고 통과/실패 요약
+// 언제: 표를 다 만든 뒤 main에 올리기 전 · 쓰는 법: 손으로 돌리지 않음(master.sh가 부름) · 통과 기준: summary.json의 pass가 true
 //   이전 버전 js는 git archive로 out/old/js/에 풀어서 씀(4a, 4b 비교용)
 //   결과: out/summary.json (pass, 파일 해시) — master.sh --merge가 이걸 보고 머지
 //         out/dist.json  4b 백테스트의 클릭 수별 판 수(새·이전), 요약 아래에 표로도 출력
@@ -19,6 +20,7 @@ let total=0,done=0;const tick=()=>P&&P.tick('verify',done/Math.max(1,total));
 // 동시에 JOBS개까지(기본: CPU 스레드 수, 9개 이상인 PC는 다른 일도 하게 2개 남김)
 const CPUS=require('os').cpus().length,JOBS=+process.env.JOBS||(CPUS>8?CPUS-2:CPUS);let active=0;const waitq=[];
 const slot=()=>active<JOBS?(active++,Promise.resolve()):new Promise(r=>waitq.push(r));const free=()=>{const r=waitq.shift();if(r)r();else active--};
+// 도구 하나를 돌려 나온 글을 받음(동시에 JOBS개까지)
 function run(args,env={},outFile){total++;return slot().then(()=>new Promise(res=>{let so='',se='';
  const ch=spawn(process.execPath,args,{cwd:ROOT,env:{...process.env,...env}});
  ch.stdout.on('data',d=>so+=d);ch.stderr.on('data',d=>se+=d);

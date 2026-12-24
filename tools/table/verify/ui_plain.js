@@ -1,4 +1,5 @@
 // 화면 시험(verify/README 3번): 실제 화면(index.html)에서 모의 판(simx.js C, 씨앗 0부터)을 추천대로 눌러, 클릭 수가 시뮬레이션과 같은지·화면 오류가 없는지 봄. 화면 코드(js/·index.html)를 고친 뒤 매번(훅이 저절로)
+// 언제: 화면이나 추천을 고친 뒤(훅이 저절로) · 쓰는 법: 아래 · 통과 기준: matchSim 25·errs []
 // 사용: node tools/table/verify/ui_plain.js [판 수=25] → 끝 줄 matchSim 25, errs [] 이고 종료 코드 0이면 통과. 모의 판은 여기서 simx.js를 불러 만듦
 //   판끼리 이어지지 않아 화면 3개를 띄워 나눠 누름. 폰에서 기다리는 시간(firstMoveWaitMs·maxWaitMs)을 재려면 JOBS=1 RATE=4(화면 하나, CPU 4배 느리게)
 // 누르기는 화면 안에서 함(25판 25초 → 3초). 진짜 마우스로 누르는 것·판 기록 보내기는 tools/page/page_fail.js. 바깥으로는 아무것도 안 나감(2026-12-22 시험 23판이 진짜 기록 시트에 들어간 뒤로)

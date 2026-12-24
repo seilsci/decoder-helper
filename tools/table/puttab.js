@@ -1,4 +1,5 @@
 // node puttab.js <tables.js 경로>  — OPENX1~3을 2단 롤아웃 표로 교체
+// 언제: 첫 단계 뒤 · 쓰는 법: 손으로 돌리지 않음(master.sh가 부름) · 통과 기준: tables.js의 OPENX1~3이 바뀌고 종료 코드 0
 const fs=require("fs");const N=JSON.parse(fs.readFileSync(__dirname+"/out2/tables2.json"));const p=process.argv[2];let s=fs.readFileSync(p,"utf8");
 const fmt3=o=>{const e=Object.entries(o).map(([k,v])=>JSON.stringify(k)+":"+v),L=[];for(let i=0;i<e.length;i+=3)L.push(e.slice(i,i+3).join(","));return"{\n"+L.join(",\n")+"}"};
 const rep=(name,txt)=>{const re=new RegExp("const "+name+"=\\{[\\s\\S]*?\\};");if(!re.test(s))throw new Error("no "+name);s=s.replace(re,()=>"const "+name+"="+txt+";")};

@@ -1,4 +1,5 @@
 // master.sh 진행 표시: 전체 작업 기준 % + 현재 시각 + 100% 예상 시각
+// 언제: 표를 만드는 동안 · 쓰는 법: 손으로 돌리지 않음(master.sh가 부름) · 통과 기준: 1%마다(또는 1분마다) 진행 줄 한 줄
 //   단계 가중치 = steptimes.json(지난 실행에서 잰 단계별 초)이 있으면 그 값, 없으면 아래 기본값
 //   큰 단계(모델 학습, OPEN 1-3, OPEN 4~13, 표 쓰기·비교, 검증 = 14단계)가 끝날 때마다 "■ 단계 끝" 줄을 새로 찍음
 //   단계 안에서는 작업이 보고한 진행률과 "걸린 시간 ÷ 예상 시간" 중 큰 값으로 %를 올림(첫 상태 계산이 길어 0%에 오래 머무는 것 방지)
@@ -38,6 +39,7 @@ function inFrac(s,step,f){if(!step||s.done[step])return 0;
 function frac(s,step,f){let d=0;for(const k of STEPS)if(s.done[k])d+=W[k];d+=W[step]?W[step]*inFrac(s,step,f):0;return d/TOTAL}
 function eta(s,p){return Date.now()+(1-p)*TOTAL*speed(s)*1000}
 function line(s,p){const now=Date.now();return Math.floor(p*100+1e-9)+'% 완료 · 현재 '+hm(now)+' · 100% 예상 '+(p>=1?hm(now):day(eta(s,p))+hm(eta(s,p)))}
+// 1%가 오르거나 1분이 지났을 때만 진행 줄을 찍음
 function report(s,p,force){const pct=Math.floor(p*100+1e-9),now=Date.now();
  if(!force&&pct<=(s.last??-1)&&now-(s.lastT||0)<60000)return;
  s.last=Math.max(pct,s.last??-1);s.lastT=now;console.log(line(s,p))}

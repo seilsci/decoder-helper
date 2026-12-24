@@ -8,6 +8,7 @@ process.stdin.resume();process.stdin.on('data',()=>{});process.stdin.on('end',ma
 let shown=false;
 function main(){if(shown)return;shown=true;try{out()}catch(e){}process.exit(0)}
 function alive(pid){try{process.kill(pid,0);return true}catch(e){return e.code==='EPERM'}}
+// 기록 파일의 끝에서 마지막 진행 줄을 찾아 한 줄로
 function out(){
  if(!fs.existsSync(LOG))return;
  const st=fs.statSync(LOG),n=Math.min(st.size,65536),buf=Buffer.alloc(n),fd=fs.openSync(LOG,'r');fs.readSync(fd,buf,0,n,st.size-n);fs.closeSync(fd);

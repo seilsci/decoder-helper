@@ -1,4 +1,5 @@
 // node fetch.js — 판 기록을 받아 records.new.txt로 저장하고 지금 records.txt와 비교
+// 언제: 갱신·분석 전에 새 기록을 받을 때 · 쓰는 법: node tools/table/fetch.js [--log 파일] · 통과 기준: '지금 records.txt와 같음/뒤에 N판 추가', 종료 코드 0
 //   받는 곳: 기록 웹 앱(js/ui.js의 REC_URL)에 키를 붙여 POST {read:'records'} → data 탭 A열 전체(제목줄 없음) + prior!I3(판 수)
 //   2026-12-17부터 시트 공유 '제한됨', 시트 주소는 저장소에 두지 않음(사용자 "시트 공유를 '나만'으로 바꾸고 키 방식으로") — 웹 앱이 소유자 권한으로 대신 읽음
 //   키: 환경 변수 DECODER_READ_KEY(클라우드), 없으면 ~/decoder-read-key.txt(PC). Apps Script 스크립트 속성 READ_KEY와 같은 값(넣는 법 notes/00 5)

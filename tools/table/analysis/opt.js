@@ -1,4 +1,5 @@
 // 2. 이론상 최선과의 차이 추정: node opt.js <x> <판 수> [main|branch] [시드]
+// 언제: 추천이 최선과 얼마나 먼지 볼 때(새 모델 표에서 branch 방식은 늘 0에 가까움, notes/02) · 쓰는 법: 위 줄 · 통과 기준: 끝에 평균 차이 한 줄
 //  main 모드는 ../verify/out/old/js/(main의 js, verify/checkall.js가 풂)와 ../baseline.json(main의 표)을 씀. branch 모드는 ../out*/(master.sh 계산 결과)
 //  환경 변수 OUT=파일 이면 판마다 중간 결과를 씀, VERB=1 이면 결정마다 시간 출력
 //  정답 분포 = 현재 모델(저장소 prior.js) — pol.js의 TW

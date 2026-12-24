@@ -12,6 +12,7 @@ for(let k=0;k<NT;k++){const[a,b,c]=T[k];T_LO[k]=(bitLo(a)|bitLo(b)|bitLo(c))>>>0
 const NB_LO=NB.map(ns=>ns.reduce((m,i)=>(m|bitLo(i))>>>0,0)),NB_HI=NB.map(ns=>ns.reduce((m,i)=>m|bitHi(i),0));
 function ctxOf(st){let fLo=0,fHi=0;const warn=new Array(N).fill(false);for(let i=0;i<N;i++){if(st[i]==='gift'){fLo=(fLo|bitLo(i))>>>0;fHi|=bitHi(i)}else if(st[i]==='warn')warn[i]=true}return{fLo,fHi,warn}}
 const warnNb=(t,ctx)=>NB[t].filter(n=>ctx.warn[n]);
+// 배치 k일 때 칸 t를 누르면 나올 결과(0 '!' · 1 빈칸 · 2+ 당첨과 옆 '!'가 남는지)
 function outcome(k,t,ctx,wn){const lo=T_LO[k],hi=T_HI[k];const inL=t<32?(lo&bitLo(t))!==0:(hi&bitHi(t))!==0;
  if(!inL)return((lo&~ctx.fLo&NB_LO[t])>>>0)!==0||(hi&~ctx.fHi&NB_HI[t])!==0?0:1;
  const fLo=(ctx.fLo|bitLo(t))>>>0,fHi=ctx.fHi|bitHi(t);let mask=0;
@@ -20,6 +21,7 @@ function applyStates(st,t,code,wn){if(code===0)st[t]='warn';else if(code===1){st
 function candidates(st){const o=[];for(let i=0;i<N;i++)if(st[i]==='hidden')o.push(i);return o}
 const giftsLeft=st=>GIFTS-st.reduce((n,s)=>n+(s==='gift'?1:0),0);
 const ST_NUM={hidden:1,x:2,gift:3,warn:4,open:5};
+// 판 상태와 남은 배치 → 표의 열쇠
 function hashKey(st,L){let h1=0x811c9dc5|0,h2=0x9747b28c|0;for(let i=0;i<N;i++){const v=ST_NUM[st[i]];h1=Math.imul(h1^v,0x01000193);h2=Math.imul(h2^v,0x5bd1e995)}
  for(let i=0;i<L.length;i++){const v=L[i];h1=Math.imul(h1^v,0x01000193);h2=Math.imul(h2^(v*2654435761),0x5bd1e995);h2^=h2>>>15}
  return(h1>>>0).toString(36)+':'+(h2>>>0).toString(36)+':'+L.length}

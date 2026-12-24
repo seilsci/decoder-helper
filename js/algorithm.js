@@ -12,11 +12,13 @@ function eff(){const tg=new Map();S.obs.forEach(o=>{if(o.k=='t')tg.set(o.r,!tg.g
  return S.obs.filter(o=>o.k!='t').map(o=>o.k=='r'&&tg.get(o)?{...o,h:!o.h}:o)}
 /* 지금 판에 남은 배치. 한 수마다 추천·확률·버튼이 같은 판을 여러 번 물어서 마지막 답을 기억함(돌려준 목록을 고치지 말 것) */
 let candK='',candV=[];
+// 지금까지 누른 기록에 맞는 배치들(같은 판이면 앞에서 셈한 것을 다시 줌 — 돌려준 목록을 고치지 말 것)
 function cands(){
  const E=eff(),k=[...S.xs]+'|'+[...S.os]+'|'+E.map(o=>o.i+o.k+(o.h?1:0)+':'+(o.F||''));
  if(k!==candK){const no=new Uint8Array(42);S.xs.forEach(i=>no[i]=1);S.os.forEach(i=>no[i]=1);
   candV=T.filter(t=>!no[t[0]]&&!no[t[1]]&&!no[t[2]]&&E.every(o=>ok(t,o)));candK=k}
  return candV}
+// 기록에 맞는 배치가 하나도 없을 때, 가장 적은 수의 어긋난 기록
 function conflict(){
  const E=eff();let bestV=null;
  for(const t of T){if(t.some(i=>S.xs.has(i)||S.os.has(i)))continue;
@@ -101,6 +103,7 @@ function deepRec(){
  const s=sureRec(cf);if(s>=0)return s; /* 100% 칸 + 이웃 '!' → 먼저 추천 */
  return rollRec(typeof priorW!=='undefined'?priorW:null)} /* 롤아웃 추천(rollout.js)에 prior.js 가중치를 넣어 계산 */
 
+// 칸 하나의 상태(x ✕ · f 당첨 · h ! · o 빈칸 · c 닫힘)
 function state(i){
  if(S.xs.has(i))return'x';
  if(S.mode=='setup'){
@@ -113,6 +116,7 @@ function state(i){
  return S.os.has(i)||S.obs.some(o=>o.k=='b'&&NB[o.i].includes(i))?'o':'c'}
 
 function visH(){return[...new Set(S.obs.filter(o=>o.k=='h'&&state(o.i)=='h').map(o=>o.i))]}
+// 기록끼리 서로 맞지 않는 '!'가 있는지
 function impossible(){
  const F=found(),E=eff().filter(o=>o.k=='h'||(o.k=='r'&&o.h));
  const mk=new Set(S.obs.filter(o=>o.k=='b'||o.k=='h').map(o=>o.i));
@@ -125,6 +129,7 @@ function impossible(){
   for(const j of opts(o)){ch.add(j);const r=dfs(lim-1);ch.delete(j);if(r)return true}return false};
  let m=0;while(m<7&&!dfs(m))m++;
  return F.length+m>3?{k:'many',n:F.length+m,cells:visH()}:null}
+// 맞는 배치가 없을 때의 추천: 가장 덜 어긋나는 배치들에서 가장 자주 나오는 칸
 function fallback(){
  const F=found();if(F.length>=3)return null;
  const cl=(S.cl||[]).filter(i=>!S.xs.has(i)&&!S.obs.some(o=>o.i==i));

@@ -1,4 +1,5 @@
 // 판 기록(한 줄에 "x : 2-4 4-6 y : 3-2 3-3 5-8")으로 당첨 모델(js/prior.js, 놓는 방법은 그 파일 머리·notes/01)의 숫자를 셈하고, 그 방법이 지금 기록에도 맞는지 봄
+// 통과 기준: nats가 want에서 표준오차의 3배 안이고 broke가 100판에 2판 아래
 // 언제: 표·모델 갱신(master.sh가 --write로 부름) · 새 판이 쌓였을 때(시즌이 바뀌었을 때 꼭) 규칙이 그대로인지 확인
 // 쓰는 법: node tools/table/fitmodel.js [기록 파일, 기본 records.txt] [--write] [--holdout <이전 prior.js>]
 //   그냥 → {games, broke 세 규칙을 어긴 판 수(규칙마다·모두), out 새 PRIOR_OUT, nats 고르게 대비 판당 로그우도, want 이 모델이 맞을 때의 nats와 표준오차}

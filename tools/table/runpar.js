@@ -1,4 +1,5 @@
 // node runpar.js <단계> <출력 접두> <쌍 목록 "9 10 ..."> <명령...>
+// 언제: 쌍마다 같은 계산을 동시에 돌릴 때 · 쓰는 법: 손으로 돌리지 않음(master.sh가 부름) · 통과 기준: 쌍마다 올바른 JSON, 종료 코드 0
 //   쌍마다 "<명령...> <쌍>"을 병렬로 실행 (동시에 JOBS개, 기본 = min(쌍 수, CPU 스레드 수))
 //   표준 출력 → <출력 접두>.<쌍>.json, 표준 오류 → <출력 접두>.<쌍>.err
 //   이미 올바른 JSON 출력이 있는 쌍은 건너뜀(중간에 멈춘 뒤 다시 실행할 때)
@@ -16,6 +17,7 @@ const pf=p=>path.join(PD,step+'.'+p);
 const fracOf=p=>st[p]==='done'?1:st[p]==='run'?(()=>{try{return Math.min(.99,+fs.readFileSync(pf(p),'utf8')||0)}catch(e){return 0}})():0;
 const tick=()=>{if(pairs.length)P.tick(step,pairs.reduce((s,p)=>s+fracOf(p),0)/pairs.length)};
 let running=0,failed=[];
+// 기다리는 쌍 하나를 돌림
 function next(){const p=pairs.find(q=>st[q]==='wait');if(!p)return;st[p]='run';running++;
  try{fs.unlinkSync(pf(p))}catch(e){}
  const out=fs.openSync(prefix+'.'+p+'.json','w'),err=fs.openSync(prefix+'.'+p+'.err','w');

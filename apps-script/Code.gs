@@ -1,3 +1,4 @@
+// 디코더 기록 서버: 화면이 끝난 판을 보내면 data·log 탭에 한 줄 적고, 키가 맞으면 기록을 돌려줌(fetch.js). 파일 하나짜리 서버
 function doGet(e){
   /* 읽기는 doPost의 readApi_(키 필요)만. 옛 ?a=prior(키 없이 prior 표를 주던 것)는 2026-12-18에 지움(부르는 곳 없음) */
   return ContentService.createTextOutput('ok');

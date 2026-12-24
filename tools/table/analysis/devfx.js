@@ -1,4 +1,5 @@
 // node devfx.js --log log.csv [--clicks 클릭파일] [--records 파일] [--last N] — 기기(사용자)별 차이가 있는지, 최근 구간이 몇몇 기기에 쏠렸는지 확인
+// 언제: 사용자마다 차이가 있어 보일 때 · 통과 기준: 표가 나옴(순열 검정 p가 0.05보다 작을 때만 차이로 봄)
 //   --log 파일      log 탭 CSV(node ../fetch.js --log 파일로 받음). 기기 ID·IP 해시가 들어 있으니 저장소 밖에 두고 쓴 뒤 지울 것
 //   --clicks 파일   판별 클릭 수(replay.js --out, --records 전체 판). 있으면 "끝 N판의 기기 구성"도 계산(log의 ok 행을 records 끝에 맞춰 대조)
 //   --records 파일  기본 ../records.txt   --last N  끝 N판(기본 276)
