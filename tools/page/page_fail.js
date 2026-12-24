@@ -101,7 +101,9 @@ runAll([
   // 화면 파일을 못 받음 → 빈 화면·까닭 모를 먹통 대신 무엇을 못 받았는지
   log => Promise.all([['js/lang.js', 404], ['js/tables.js', 0], ['js/algorithm.js', 404], ['js/rollout.js', 404], ['js/prior.js', 0], ['js/ui.js', 0], ['js/lang2.js', 404]].map(async ([f, how]) => {
     const W = await web(ROOT, { [f]: how }), P = await open(W, { quick: true }), { p } = P, more = f === 'js/lang2.js'; if (more) await P.idle(); else await wait(p, () => document.getElementById('scrErr')); P.errs.length = 0;
-    await stepOf(log, P)('파일 못 받음: ' + f + (more ? '(추가 언어 — 없어도 됨)이면 상자 없이 그대로' : ' → 상자에 까닭'), async () => { const t = await p.evaluate(() => (document.getElementById('scrErr') || {}).textContent || ''); if (more ? t : !t.startsWith('화면 파일을 못 받았어요: ' + f.slice(3) + '새로고침')) return '상자: ' + t; });
+    await stepOf(log, P)('파일 못 받음: ' + f + (more ? '(추가 언어 — 없어도 됨)이면 상자 없이 그대로' : ' → 상자에 까닭'), async () => {   // 못 받은 파일이 있으면 화면이 새 판을 확인하고 한 번 스스로 다시 열기도 함 → 그 틈에 물으면 끊기므로 글이 맞을 때까지 기다린 뒤 읽음(2026-12-24)
+      if (!more) await wait(p, x => ((document.getElementById('scrErr') || {}).textContent || '').startsWith('화면 파일을 못 받았어요: ' + x + '새로고침'), f.slice(3));
+      const read = () => p.evaluate(() => (document.getElementById('scrErr') || {}).textContent || ''), t = await read().catch(async () => { await p.waitForLoadState(); await wait(p, () => document.getElementById('scrErr')); return read(); }); if (more ? t : !t.startsWith('화면 파일을 못 받았어요: ' + f.slice(3) + '새로고침')) return '상자: ' + t; });
     await P.close(); W.close();
   })),
   // 언어: lang2 = 추가 언어 파일을 어떻게 줄지(0 못 받음 · 'late' go()를 부를 때까지 늦음: 뒤에서 받기를 1.5초 그대로 둠 — 당기면 쪽이 다 열리기 전에 걸려 여는 것이 안 끝남)
