@@ -3,9 +3,9 @@
 //   P.follow(표[, 무게])  표(Map 상태 열쇠 → 칸)에 있으면 그 칸을, 없으면 추천 계산을 끝까지 따르는 정책 → f(st, L) = 그 상태에서 평균 클릭 수
 //   P.value(표[, 무게])   그 정책의 판 시작부터의 평균 클릭 수
 //   P.best(st, L, now)    칸마다 "누른 뒤 추천대로 끝까지"를 셈해 가장 적게 드는 칸(2단 롤아웃) → {best, vbest, vnow}. now = 지금 추천 칸(먼저 셈함)
-//   P.TW 모델 무게(보통 값) · P.RTW 실제 당첨률로 낸 무게(평가용) · P.start [st, L] 판 시작 · P.dec 추천 계산기 · P.app 화면 코드(app.js)
+//   P.TW 모델 무게(보통 값) · P.RTW 실제 당첨률에 맞춘 무게(평가용: 모델 무게 × 세 칸마다 실제 당첨 횟수 ÷ 모델이 기대한 횟수) · P.start [st, L] 판 시작 · P.dec 추천 계산기 · P.app 화면 코드(app.js)
 // 가중치·계산기는 화면 것 그대로(js/prior.js·js/rollout.js) → fitmodel.js --write로 prior.js만 갱신하면 됨. 계산기가 기준(eng.js)과 같은지는 eng_same.js
-const E=require('./eng.js'),{load}=require('./app.js');
+const E=require('./eng.js'),{load,PAIRS}=require('./app.js');
 /* 상태 번호표: 열쇠 둘(eng.js hashKey의 두 수) → 번호. 차면 두 배로 */
 function numbers(){
  let S=1<<16,X=new Int32Array(S),Y=new Int32Array(S),I=new Int32Array(S),n=0;
@@ -15,9 +15,10 @@ function numbers(){
   X[s]=x;Y[s]=y;return I[s]=++n}}}
 const more=(a,i)=>{if(i<a.length)return a;const b=new a.constructor(Math.max(i+1,a.length*2));b.set(a);return b};
 module.exports=(x,js)=>{
- const app=load(js,['rollout.js']),pfs=app.on.pfFor([x,41-x]),row=app.run('PRIOR_XW')[app.run('PRIOR_PX').indexOf(x)],engine=app.run('(pw,mb)=>rollEngine(NB,T,Array.from(pw),rollSP(pw),mb)');
- const dec=engine(pfs,21),{A,B0,B1,CN,CW,TW,cut,next,base,decide,from}=dec.on,T=E.T;
- const RTW=engine(app.run('PRIOR_CNT.map((c,i)=>c/PRIOR_EXPO[i])').map((v,i)=>row?v*row[i]:v),0).on.TW;   // 실제 당첨률 × 간격·좌우·세 구역 계수 + 기억
+ const app=load(js,['rollout.js']),dec=app.run('w=>rollEngine(NB,T,w,21)')(app.weights([x,41-x])),{A,B0,B1,CN,CW,TW,cut,next,base,decide,from}=dec.on,T=E.T;
+ const ex=app.run('PRIOR_EXPO'),N=Math.max(...ex),want=new Float64Array(42);   // want = 모델이 기대한 칸별 당첨 횟수(✕ 쌍마다 판 수 × 그 쌍의 칸 확률)
+ for(const p of PAIRS){const w=app.weights(p),ok=T.map(t=>!t.some(i=>p.includes(i))),s=w.reduce((a,v,k)=>ok[k]?a+v:a,0);T.forEach((t,k)=>{if(ok[k])for(const i of t)want[i]+=(N-ex[p[0]])*w[k]/s})}
+ const rate=app.run('PRIOR_CNT').map((c,i)=>(c+1)/(want[i]+1)),RTW=TW.map((w,k)=>w*rate[T[k][0]]*rate[T[k][1]]*rate[T[k][2]]);
  const NO=numbers();let CELL=new Uint8Array(1<<16);   // 상태 번호 → 추천 칸 + 1 (표를 바꿔 가며 여러 번 셈해도 추천은 한 번만)
  /* 칸 t를 눌러 나뉜 결과들 [맨 앞 배치, 결과, 자리, 수, 무게]. 더하는 차례 = 배치 번호가 먼저 나오는 결과부터(끝자리까지 늘 같게) */
  function parts(p,n,t,w0,w1,f0,f1,e,d,W8){

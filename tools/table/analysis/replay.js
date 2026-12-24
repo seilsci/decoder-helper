@@ -3,7 +3,7 @@
 //   --records 파일     판 기록(줄마다 "x : … y : …"), 기본 ../records.txt
 //   --from N --to M    판 번호(1부터, 양끝 포함) 범위만
 //   --engine 폴더|git참조   기본 저장소 js/. git 참조(origin/main~3, 커밋 해시)면 그 시점의 js를 풀어서 씀(이전 버전 비교)
-//   --nomem            기억(PRIOR_SEEN)을 비움 = 학습한 정답을 외운 효과를 없애 "처음 보는 판"처럼 풂
+//   --nomem            2026-12 전 판(칸 가중치 모델)은 기억(PRIOR_SEEN)을 비움 = 학습한 정답을 외운 효과를 없애 "처음 보는 판"처럼 풂. 지금 방법은 기억을 안 써서 그대로
 //   --parts K          결과를 판 순서대로 K등분해 구간별 평균도 출력(기본 1)
 //   --jobs J           동시에 돌릴 수(기본 CPU 수)
 //   --out 파일         판별 클릭 수를 한 줄에 하나씩 저장(segcmp.js·devfx.js 입력)
@@ -24,8 +24,7 @@ if(nomem){ // 엔진 폴더를 복사해 기억 목록만 비움
  const d=path.join(tmp,'nomem');fs.mkdirSync(d,{recursive:true});
  for(const f of ['tables.js','algorithm.js','rollout.js','prior.js'])fs.copyFileSync(path.join(engine,f),path.join(d,f));
  const p=path.join(d,'prior.js'),s=fs.readFileSync(p,'utf8');
- if(!/const PRIOR_SEEN=\[[^\]]*\]/.test(s)){console.error('prior.js에서 PRIOR_SEEN을 못 찾음');process.exit(1)}
- fs.writeFileSync(p,s.replace(/const PRIOR_SEEN=\[[^\]]*\]/,'const PRIOR_SEEN=[]'));engine=d;label+=' (기억 끔)'}
+ fs.writeFileSync(p,s.replace(/const PRIOR_SEEN=\[[^\]]*\]/,'const PRIOR_SEEN=[]'));engine=d;label+=' (기억 '+(/const PRIOR_SEEN=/.test(s)?'끔)':'안 쓰는 방법)')}
 // 묶음으로 나눠 kiboV.js 실행(KF는 verify/ 기준 상대 경로)
 const size=Math.ceil(G.length/jobs),runs=[];
 for(let j=0;j*size<G.length;j++){

@@ -82,8 +82,8 @@ function outcomes(i){
 function analyze(){
  const cf=cands(),N=cf.length,F=found(),op=opened();
  const ni=Array(42).fill(0),ex=Array(42).fill(0),bl=Array(42).fill(0);
- /* 칸 확률 p: prior.js의 배치 가중치(triW: 칸 가중치 × 간격 계수)로 가중 평균. prior.js가 없으면 후보 수 비율 */
- const wf=typeof triW=='function'?triW:null,pw=Array(42).fill(0);let W=0;
+ /* 칸 확률 p: prior.js의 배치 가중치(triW)로 가중 평균. prior.js가 없으면 후보 수 비율 */
+ const wf=typeof triW=='function'?triW():null,pw=Array(42).fill(0);let W=0;
  if(wf)for(const t of cf){const w=wf(t);W+=w;pw[t[0]]+=w;pw[t[1]]+=w;pw[t[2]]+=w}
  /* 칸마다 결과 수: ni 당첨(그 칸이 든 배치) · ex 느낌표(아직 못 찾은 당첨의 옆 칸) · bl 빈칸(나머지). 배치마다 42칸을 다 보지 않고 당첨과 그 옆만 세어 뺌 */
  const got=new Uint8Array(42),at=new Uint16Array(42);F.forEach(i=>got[i]=1);
@@ -99,7 +99,7 @@ function analyze(){
 function deepRec(){
  const cf=cands();if(!cf.length||found().length>2)return -1;
  const s=sureRec(cf);if(s>=0)return s; /* 100% 칸 + 이웃 '!' → 먼저 추천 */
- return rollRec(typeof PF!=='undefined'?PF:null)} /* 롤아웃 추천(rollout.js)에 prior.js 가중치(PF)를 넣어 계산 */
+ return rollRec(typeof priorW!=='undefined'?priorW:null)} /* 롤아웃 추천(rollout.js)에 prior.js 가중치를 넣어 계산 */
 
 function state(i){
  if(S.xs.has(i))return'x';

@@ -11,6 +11,7 @@ description: 디코더 헬퍼(decoder-helper)에서 새 판 기록을 받아 ①
 ## 확인할 것
 - 하려는 생각이 이미 탈락했나: `grep -n "<낱말>" notes/02*.md` → 있으면 그 수치를 짚고 하지 않음(다음 시즌 예외).
 - 새 판이 얼마나 있나: `node tools/table/fetch.js` → "지금 records.txt와 같음/뒤에 N판 추가". 안 받아지면 notes/08 4번 표. 시트 주소·기기 ID는 찍지 않음.
+- 판만 늘었나: 모델에서 셈하는 숫자는 하나뿐이라(notes/01) 표를 다시 만들지 않음. `node tools/table/fitmodel.js <새 기록>`으로 놓는 방법이 그대로인지만 보고, 바뀌었거나 추천 계산을 고쳤을 때만 갱신(notes/03 맨 위).
 - 이전 버전 뒤 새 판이 30판 미만이면 갱신해도 머지되지 않음(master.sh 4c) → 기다림.
 
 ## 순서

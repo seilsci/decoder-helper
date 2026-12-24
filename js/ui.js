@@ -22,7 +22,7 @@ const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가
 const REC_URL='https://script.google.com/macros/s/AKfycbw_6H2IjYti4RM224PFnpQDknAGaF9g0Rjkel9GvOr---5WEJZzPMIOpIhhqGJShp1QqA/exec';
 const REC_MIN_MS=10000;
 /* 기록에 함께 보내는 것: 사용 버전(학습 판 수-APP_REV), 기기 ID(이 브라우저에 저장한 무작위 6자), IP 코드(IP를 해시한 짧은 값, IP 원본은 보내지 않음) */
-const APP_REV='0006'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
+const APP_REV='0007'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
 const APP_VER=(typeof PRIOR_EXPO!=='undefined'?Math.max(...PRIOR_EXPO):0)+'-'+APP_REV; /* 예: 1107-0002 (master.sh가 모델을 다시 맞추면 앞 숫자가 자동으로 바뀜) */
 const DEV_ID=(()=>{try{let v=localStorage.getItem('dh_dev');if(!v){v=Math.random().toString(36).slice(2,8);localStorage.setItem('dh_dev',v)}return v}catch(e){return ''}})();
 let IP_CODE='',CC='';
@@ -255,8 +255,7 @@ function autoFinish(){ /* 남은 당첨이 전부 100% 확정이면 자동으로
 function hint(){S.sel=null;S.rec=null;S.fb=false;S.sure=false;S.imp=null;S.busy=false;
  try{autoFinish();S.rec=openRec();
   if(S.rec==null&&found().length<3&&cands().length&&sureRec()<0){S.busy=true;
-   /* 가중치(PF)를 넣어 계산 */
-   rollRecAsync(typeof PF!=='undefined'?PF:null).then(r=>{S.rec=r}).catch(e=>{console.error(e);S.rec=deepRec()})
+   rollRecAsync(typeof priorW!=='undefined'?priorW:null).then(r=>{S.rec=r}).catch(e=>{console.error(e);S.rec=deepRec()})
     .then(()=>{S.busy=false;render();track()});return}
   if(S.rec==null)S.rec=deepRec();
   if(found().length>=3){if(!cands().length)S.imp={k:'fin3',cells:visH()}}

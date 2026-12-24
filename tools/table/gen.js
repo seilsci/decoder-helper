@@ -10,7 +10,7 @@ const P=require('./pol.js')(x),{run,on,obs}=P.app,t0=Date.now(),FROM=n===2?0:n-1
 if(run('JSON.stringify(NB)')!==JSON.stringify(E.NB))throw new Error('판 이웃 칸이 기준 계산기와 다름');
 const before=k=>JSON.parse(fs.readFileSync(path.join(__dirname,'out'+k,'g'+k+'.'+x+'.json'),'utf8')),prev=[2,4,5,6,7,8,9,10,11,12].filter(k=>k<n).map(before);
 const OV=new Map(prev.flatMap(d=>d.log.map(l=>[l.hk,l.best]))),later=Object.assign({},...prev.filter(d=>d.n>5).map(d=>d.T[d.n]));   // later = 아직 js/tables.js에 안 넣은 6단계부터의 표
-const ref=E.makeEngine({PW:Array.from(on.pfFor([x,41-x])),SP:Array.from(run('rollSP(PF)'))}),rec=run('()=>rollRec(PF)');
+const ref=E.makeEngine({TW:P.TW}),rec=run('()=>rollRec(priorW)');
 const T={},LOG=[];for(let k=FROM;k<=TO;k++)T[k+1]={};
 /* 앱 상태에서 이 단계의 칸을 고름. 화면이 하는 추천은 기준 계산기(eng.js)로 한 번 더 확인 */
 function choose(){

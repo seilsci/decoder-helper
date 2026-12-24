@@ -1,36 +1,18 @@
-/* rollout.js — 롤아웃 추천 (prior.js 가중치 PF와 간격 계수 PRIOR_SP를 넣어 계산)
+/* rollout.js — 롤아웃 추천(prior.js의 배치 가중치로 계산)
    후보 칸마다 "그 칸을 누른 뒤 기본 정책으로 끝까지 풀 때의 디코더 기대값"을 끝까지 정확히 계산해서 가장 작은 칸을 고름.
    배치가 2,500개 이하이면 상위 6칸은 "누른 뒤 한 수 더 롤아웃"으로 다시 평가.
-   예전 방식(깊이 제한 + 어림식 잎 값, 2026-12-23에 지움)보다 4,800판 시뮬레이션에서 평균 약 0.08클릭 적음(균등).
-   실제 기록 분포로 만든 4,800판에서도 기존 휴리스틱보다 약 0.05클릭 적음.
    선물을 찾으면 옆 '!' 가 남는지/꺼지는지도 결과로 구분해서 계산함(! 재질문 정보 반영).
    algorithm.js 다음, ui.js 앞에서 불러옴.
-   밖으로 내보내는 것: rollRec(pw) 지금 화면 상태로 바로 계산(동기) / rollRecAsync(pw) 같은 계산을 웹 워커에서(화면이 멈추지 않음, 실패하면 동기 계산으로 대체)
-   pw = 칸별 당첨 가중치(prior.js의 PF). 없으면 균등
+   밖으로 내보내는 것: rollRec(wf) 지금 화면 상태로 바로 계산(동기) / rollRecAsync(wf) 같은 계산을 웹 워커에서(화면이 멈추지 않음, 실패하면 동기 계산으로 대체)
+   wf = ✕ 칸들 → 배치 가중치 목록(prior.js의 priorW). 없으면 균등
    rollEngine()은 계산 본체: 전역을 쓰지 않으므로 그대로 문자열로 바꿔 워커에 넣음 */
-function rollEngine(NBR,TT,PW,SP,MB=19){ /* NBR = 이웃 칸 목록(NB), TT = 트리플 표(T), PW = 칸별 당첨 가중치(42개, 없으면 균등), SP = [당첨 칸 사이 거리 1·2·3의 간격 계수, 좌우 한쪽 계수, 세 구역 계수, 거리 4·5의 간격 계수, 칸 번호 세 구역 계수, 세 줄 다름 계수, 기억 계수 κ, 기억한 당첨 세 칸 번호...](없으면 1), MB = 기억 칸 수(2의 몇 제곱) → (상태 배열, 배치 번호 배열) => 추천 칸 */
+function rollEngine(NBR,TT,W,MB=19){ /* NBR = 이웃 칸 목록(NB), TT = 트리플 표(T), W = 배치 가중치 목록(T 순서, 없으면 균등), MB = 값 기억 자리(2의 거듭제곱) */
  const N=42,GIFTS=3,imul=Math.imul,clz=Math.clz32;
  const bitLo=i=>(i<32?(1<<i)>>>0:0),bitHi=i=>(i>=32?1<<(i-32):0);
  /* 트리플 표: algorithm.js의 T와 같은 순서(a<b<c) → 번호 k가 T[k]와 같음 */
  const NT=TT.length,T_LO=new Int32Array(NT),T_HI=new Int32Array(NT);
- const TW=new Float64Array(NT); /* 배치 가중치 = 세 칸 가중치의 곱 × 세 쌍의 간격 계수 (균등이면 모두 1) */
- const DST=NBR.map((_,s)=>{const d=new Array(N).fill(99);d[s]=0;const q=[s];while(q.length){const u=q.shift();for(const v of NBR[u])if(d[v]>d[u]+1){d[v]=d[u]+1;q.push(v)}}return d});
- const spf=(a,b)=>{const d=DST[a][b];return SP&&d>=1&&d<=3?SP[d-1]:SP&&(d===4||d===5)?SP[d+1]:1}; /* 거리 4·5는 SP[5]·SP[6] */
- /* 좌우 한쪽 계수: 세 칸이 중앙선 왼쪽·오른쪽에 나뉘지 않으면 SP[3] (판 모양은 8,9,8,9,8 고정) */
- const SIDE=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>{const x=r%2?c:c+.5;return x<4?-1:x>4?1:0}));
- const sdf=(a,b,c)=>SP&&SP.length>3&&!((SIDE[a]<0||SIDE[b]<0||SIDE[c]<0)&&(SIDE[a]>0||SIDE[b]>0||SIDE[c]>0))?SP[3]:1;
- /* 세 구역 계수: 세 칸이 세로 세 구역(x ≤ 2.5 / 3~5 / ≥ 5.5)에 한 칸씩이면 SP[4] */
- const ZONE=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>{const x=r%2?c:c+.5;return x<=2.5?0:x<5.5?1:2}));
- const zdf=(a,b,c)=>SP&&SP.length>4&&ZONE[a]!==ZONE[b]&&ZONE[a]!==ZONE[c]&&ZONE[b]!==ZONE[c]?SP[4]:1;
- /* 칸 번호 세 구역 계수 SP[7]: 세 칸이 칸 번호 세 구역(칸 번호 × 3 ÷ 줄 칸 수 내림: 8칸 줄 000 111 22, 9칸 줄 000 111 222)에 한 칸씩이면 */
- const ZI=[8,9,8,9,8].flatMap(n=>Array.from({length:n},(_,c)=>Math.floor(c*3/n)));
- const zif=(a,b,c)=>SP&&SP.length>7&&ZI[a]!==ZI[b]&&ZI[a]!==ZI[c]&&ZI[b]!==ZI[c]?SP[7]:1;
- /* 세 줄 다름 계수 SP[8]: 칸 번호 세 구역에 한 칸씩이면서 줄도 모두 다르면 */
- const RW=[8,9,8,9,8].flatMap((n,r)=>Array(n).fill(r));
- const zrf=(a,b,c)=>SP&&SP.length>8&&ZI[a]!==ZI[b]&&ZI[a]!==ZI[c]&&ZI[b]!==ZI[c]&&RW[a]!==RW[b]&&RW[a]!==RW[c]&&RW[b]!==RW[c]?SP[8]:1;
- for(let k=0;k<NT;k++){const[a,b,c]=TT[k];T_LO[k]=(bitLo(a)|bitLo(b)|bitLo(c))>>>0;T_HI[k]=bitHi(a)|bitHi(b)|bitHi(c);TW[k]=(PW?PW[a]*PW[b]*PW[c]:1)*spf(a,b)*spf(a,c)*spf(b,c)*sdf(a,b,c)*zdf(a,b,c)*zif(a,b,c)*zrf(a,b,c)}
- /* 이전 판 기억: 앞에서 나온 당첨 세 칸(SP[10]~)에 SP[9] × (배치 평균 가중치)를 더함 */
- if(SP&&SP.length>10){let M=0;for(let k=0;k<NT;k++)M+=TW[k];M/=NT;for(let i=10;i<SP.length;i++)TW[SP[i]]+=SP[9]*M}
+ const TW=W?Float64Array.from(W):new Float64Array(NT).fill(1);
+ for(let k=0;k<NT;k++){const[a,b,c]=TT[k];T_LO[k]=(bitLo(a)|bitLo(b)|bitLo(c))>>>0;T_HI[k]=bitHi(a)|bitHi(b)|bitHi(c)}
  /* ── 계산 본체 ──
     판 = 칸 비트(앞 32칸 0·뒤 10칸 1): h 닫힌 칸 · w 켜진 '!' · f 찾은 당첨, k = 남은 당첨 수, 남은 배치 번호 = A의 p번째부터 n개.
     한 수 내려갈 때 결과별 배치 번호를 A의 빈 자리(e번째부터)에 이어 쌓고, 돌아오면 그 자리를 다시 씀(배열을 새로 만들지 않아 빠름).
@@ -136,16 +118,11 @@ function rollEngine(NBR,TT,PW,SP,MB=19){ /* NBR = 이웃 칸 목록(NB), TT = �
  run.on={A,B0,B1,CN,CW,TW,cut,next,base,decide,from}; /* 표 만들기 도구(tools/table/pol.js)가 같은 계산을 끝까지 이어 가는 데 씀 */
  return run}
 
-/* 가중치(pw)별 계산기: pw가 없으면 균등. 보통 prior.js의 PF를 넘김. 가중치가 바뀌면(✕ 쌍별 PF 등) 새 계산기·새 워커를 만들고 옛 것은 버림 */
-const rollEng=new Map();
-/* 간격 계수(prior.js의 PRIOR_SP)는 가중치(pw)를 넘길 때만 함께 씀: pw 없음 = 균등(간격 없음) */
-/* 계수 9개(모자라면 1로 채움: 예전 5·7·8개짜리 prior.js도 그대로 동작) + 기억 [κ, 기억한 당첨 세 칸...] */
-const rollSP=pw=>{if(!pw||typeof PRIOR_SP==='undefined')return null;const h=Array.from(PRIOR_SP).slice(0,9);while(h.length<9)h.push(1);
- return h.concat(typeof PRIOR_SEEN!=='undefined'&&PRIOR_SEEN.length&&PRIOR_SP.length>4?[PRIOR_MEM,...PRIOR_SEEN]:[])};
-const rollKey=pw=>pw?Array.prototype.join.call(pw,',')+'|'+(rollSP(pw)||[]).join(','):'u';
-function rollDecideFor(pw){const k=rollKey(pw);let d=rollEng.get(k);
- if(!d){if(pw)for(const key of[...rollEng.keys()])if(key!=='u')rollEng.delete(key); /* 옛 가중치 계산기는 버림(메모리) */
-  d=rollEngine(NB,T,pw?Array.from(pw):null,rollSP(pw));rollEng.set(k,d)}
+/* 가중치는 ✕ 자리마다 다름 → 계산기·워커도 ✕ 자리마다 하나(열쇠 rollKey, 균등은 'u'). 자리가 바뀌면 새로 만들고 옛 것은 버림(메모리) */
+const rollXs=(wf,st)=>wf?st.flatMap((s,i)=>s==='x'?[i]:[]):null,rollKey=xs=>xs?xs.join():'u',rollEng=new Map();
+function rollDecideFor(wf,st){const xs=rollXs(wf,st),k=rollKey(xs);let d=rollEng.get(k);
+ if(!d){if(xs)for(const key of[...rollEng.keys()])if(key!=='u')rollEng.delete(key);
+  d=rollEngine(NB,T,xs&&wf(xs));rollEng.set(k,d)}
  return d}
 const rollTIX=new Map();T.forEach((t,k)=>rollTIX.set(t,k)); /* cands()의 트리플 → 번호 */
 const ROLL_MAP={c:'hidden',x:'x',f:'gift',h:'warn',o:'open'};
@@ -153,19 +130,17 @@ const ROLL_MAP={c:'hidden',x:'x',f:'gift',h:'warn',o:'open'};
 function rollInput(){
  const cf=cands();if(!cf.length||found().length>=3)return null;
  return[C.map((_,i)=>ROLL_MAP[state(i)]),cf.map(t=>rollTIX.get(t))]}
-/* ✕ 쌍별 칸 가중치: prior.js의 PF를 넘기면 지금 판의 ✕ 쌍에 맞춘 PF × PRIOR_XW로 바꿈 */
-function rollPW(pw,st){if(!pw||typeof pfFor!=='function'||typeof PF==='undefined'||pw!==PF)return pw;const xs=[];st.forEach((s,i)=>{if(s==='x')xs.push(i)});return pfFor(xs)}
-function rollRec(pw){const a=rollInput();if(!a)return -1;pw=rollPW(pw,a[0]);return rollDecideFor(pw)(a[0],a[1])}
-/* 워커는 가중치별로 하나씩 계속 씀(계산 메모가 수를 넘어 이어져서 빨라짐) */
+function rollRec(wf){const a=rollInput();return a?rollDecideFor(wf,a[0])(a[0],a[1]):-1}
+/* 워커는 ✕ 자리가 같은 동안 계속 씀(계산 메모가 수를 넘어 이어져서 빨라짐) */
 const rollWs=new Map();let rollSeq=0;
-function rollRecAsync(pw){
- const a=rollInput();if(!a)return Promise.resolve(-1);pw=rollPW(pw,a[0]);
- const k=rollKey(pw),sync=()=>rollDecideFor(pw)(a[0],a[1]);
+function rollRecAsync(wf){
+ const a=rollInput();if(!a)return Promise.resolve(-1);
+ const xs=rollXs(wf,a[0]),k=rollKey(xs),sync=()=>rollDecideFor(wf,a[0])(a[0],a[1]);
  let w=rollWs.get(k);
  try{
   if(!w){
-   if(pw)for(const[key,ow]of[...rollWs])if(key!=='u'){try{ow.terminate()}catch(_){}rollWs.delete(key)} /* 옛 가중치 워커는 끝냄 */
-   const src='const decide=('+rollEngine.toString()+')('+JSON.stringify(NB)+','+JSON.stringify(T)+','+(pw?JSON.stringify(Array.from(pw)):'null')+','+JSON.stringify(rollSP(pw))+');onmessage=e=>postMessage({id:e.data.id,r:decide(e.data.st,e.data.ls)});';
+   if(xs)for(const[key,ow]of[...rollWs])if(key!=='u'){try{ow.terminate()}catch(_){}rollWs.delete(key)} /* 옛 ✕ 자리의 워커는 끝냄 */
+   const src='const decide=('+rollEngine.toString()+')('+JSON.stringify(NB)+','+JSON.stringify(T)+','+(xs?JSON.stringify(Array.from(wf(xs))):'null')+');onmessage=e=>postMessage({id:e.data.id,r:decide(e.data.st,e.data.ls)});';
    w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));rollWs.set(k,w)}
  }catch(e){console.error(e);return Promise.resolve(sync())} /* 워커를 못 쓰면 바로 계산 */
  const id=++rollSeq;

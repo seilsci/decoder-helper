@@ -1,19 +1,11 @@
 // 기준·실험용 계산기: rollout.js의 rollEngine과 같은 계산을 풀어 쓴 것(느림) + (1) 기본 정책 점수 교체 (2) 평가 가중치 분리. 화면 계산기가 이것과 같은지 eng_same.js가 견줌
-// makeEngine({PW, SP, TW 배치 가중치를 직접 줄 때(분석용), score, topK, deep}) → {decide(st,L), values(st,L) 칸마다 [칸, 기대 클릭 수], baseExact(x,EW), memo, exactValue(st,L), qExact(st,L,t), baseCost(st,L)} (평가 가중치 EW는 baseExact에 따로 줌)
+// makeEngine({TW 배치 가중치(없으면 균등), score, topK, deep}) → {decide(st,L), values(st,L) 칸마다 [칸, 기대 클릭 수], baseExact(x,EW), memo, exactValue(st,L), qExact(st,L,t), baseCost(st,L)} (평가 가중치 EW는 baseExact에 따로 줌)
+// weights(✕ 칸들, 어긴 배치의 무게) → 배치 가중치 목록
 const N=42,GIFTS=3;
 const ROWS=[8,9,8,9,8],C=[];ROWS.forEach((n,r)=>{for(let c=0;c<n;c++)C.push({r,x:r%2?c:c+.5})});
 const NB=C.map((a,i)=>C.map((_,j)=>j).filter(j=>{const b=C[j],dr=Math.abs(a.r-b.r),dx=Math.abs(a.x-b.x);return j!=i&&((dr==0&&dx==1)||(dr==1&&dx==.5))}));
 const T=[];for(let a=0;a<42;a++)for(let b=a+1;b<42;b++)for(let c=b+1;c<42;c++)T.push([a,b,c]);
 const DST=NB.map((_,s)=>{const d=new Array(N).fill(99);d[s]=0;const q=[s];while(q.length){const u=q.shift();for(const v of NB[u])if(d[v]>d[u]+1){d[v]=d[u]+1;q.push(v)}}return d});
-const spf=(SP,a,b)=>{const d=DST[a][b];return SP&&d>=1&&d<=3?SP[d-1]:SP&&(d===4||d===5)&&SP.length>6?SP[d+1]:1}; // 간격 계수(거리 4·5는 SP[5]·SP[6])
-const SIDE=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>{const x=r%2?c:c+.5;return x<4?-1:x>4?1:0}));
-const sdf=(SP,a,b,c)=>SP&&SP.length>3&&!((SIDE[a]<0||SIDE[b]<0||SIDE[c]<0)&&(SIDE[a]>0||SIDE[b]>0||SIDE[c]>0))?SP[3]:1; // 좌우 한쪽 계수
-const ZONE=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>{const x=r%2?c:c+.5;return x<=2.5?0:x<5.5?1:2}));
-const zdf=(SP,a,b,c)=>SP&&SP.length>4&&ZONE[a]!==ZONE[b]&&ZONE[a]!==ZONE[c]&&ZONE[b]!==ZONE[c]?SP[4]:1; // 세 구역 계수
-const ZI=[8,9,8,9,8].flatMap((n,r)=>Array.from({length:n},(_,c)=>Math.floor(c*3/n))); // 칸 번호 세 구역(8칸 줄 000 111 22, 9칸 줄 000 111 222)
-const zif=(SP,a,b,c)=>SP&&SP.length>7&&ZI[a]!==ZI[b]&&ZI[a]!==ZI[c]&&ZI[b]!==ZI[c]?SP[7]:1; // 칸 번호 세 구역 계수 SP[7]
-const RW=[8,9,8,9,8].flatMap((n,r)=>Array(n).fill(r));
-const zrf=(SP,a,b,c)=>SP&&SP.length>8&&ZI[a]!==ZI[b]&&ZI[a]!==ZI[c]&&ZI[b]!==ZI[c]&&RW[a]!==RW[b]&&RW[a]!==RW[c]&&RW[b]!==RW[c]?SP[8]:1; // 세 줄 다름 계수 SP[8]
 const bitLo=i=>(i<32?(1<<i)>>>0:0),bitHi=i=>(i>=32?1<<(i-32):0);
 const NT=T.length,T_LO=new Uint32Array(NT),T_HI=new Uint32Array(NT);
 for(let k=0;k<NT;k++){const[a,b,c]=T[k];T_LO[k]=(bitLo(a)|bitLo(b)|bitLo(c))>>>0;T_HI[k]=bitHi(a)|bitHi(b)|bitHi(c)}
@@ -35,11 +27,14 @@ function hashKey(st,L){let h1=0x811c9dc5|0,h2=0x9747b28c|0;for(let i=0;i<N;i++){
 const SCORES={
  cur:(acc,W,g)=>{let ss=0;for(const a of acc)ss+=a*a;return g/W+(1-ss/(W*W))},
 };
-// 배치 가중치(rollout.js와 같은 계산): 칸 가중치 곱 × 간격·좌우·세 구역 계수, 그리고 기억한 당첨 세 칸(SP[10]~)에 SP[9] × 평균 가중치를 더함 (SP = 계수 9개 + [κ, 기억...])
-function weights(PW,SP){const TW=new Float64Array(NT);for(let k=0;k<NT;k++){const[a,b,c]=T[k];TW[k]=(PW?PW[a]*PW[b]*PW[c]:1)*spf(SP,a,b)*spf(SP,a,c)*spf(SP,b,c)*sdf(SP,a,b,c)*zdf(SP,a,b,c)*zif(SP,a,b,c)*zrf(SP,a,b,c)}
- if(SP&&SP.length>10){let M=0;for(let k=0;k<NT;k++)M+=TW[k];M/=NT;for(let i=10;i<SP.length;i++)TW[SP[i]]+=SP[9]*M}return TW}
+// 배치 가중치(js/prior.js priorW와 같은 것을 따로 셈함, eng_same.js가 견줌): ✕ 칸 xs를 뺀 칸에서 첫 칸 → 둘째 → 셋째를 놓아 보며 확률을 더함(놓는 방법은 prior.js 머리, 첫 칸은 모두 같은 확률이라 1로 셈). 규칙을 어긴 배치는 지킨 배치 평균 × OUT
+const COL=ROWS.flatMap(n=>Array.from({length:n},(_,c)=>c)),RULES=[i=>COL[i]<3,i=>COL[i]>5,i=>C[i].r>0&&C[i].r<4&&COL[i]>0&&COL[i]<ROWS[C[i].r]-1]; // 왼쪽 구역 · 오른쪽 구역 · 안쪽 칸
+function weights(xs,OUT){const F=C.map((_,i)=>i).filter(i=>!xs.includes(i)),P=new Map();
+ for(const a of F){const go=F.filter(b=>b!==a).map(b=>[b,F.filter(c=>c!==a&&c!==b&&RULES.every(r=>r(a)||r(b)||r(c)))]).filter(([,cs])=>cs.length);
+  for(const[b,cs]of go)for(const c of cs){const k=[a,b,c].sort((u,v)=>u-v).join();P.set(k,(P.get(k)||0)+1/go.length/cs.length)}}
+ const mean=F.length/P.size;return Float64Array.from(T,t=>t.some(i=>xs.includes(i))?0:P.get(t.join())??OUT*mean)}
 function makeEngine(o){
- const PW=o.PW,SP=o.SP||null,TW=o.TW||weights(PW,SP);
+ const TW=o.TW||new Float64Array(NT).fill(1);
  const score=o.score||SCORES.cur,TOPK=o.topK??6,DEEP=o.deep??2500,EPS=1e-12;
  function split(st,L,t,ctx){const wn=warnNb(t,ctx),bk=[];for(let i=0;i<L.length;i++){const k=L[i],c=outcome(k,t,ctx,wn);let g=bk[c];if(!g)bk[c]=g={code:c,ls:[],w:0};g.ls.push(k);g.w+=TW[k]}return bk.filter(g=>!!g)}
  function child(st,t,code,ctx){const s=st.slice();applyStates(s,t,code,warnNb(t,ctx));return s}
@@ -70,7 +65,7 @@ function makeEngine(o){
    for(const[t]of r){const v=costAfter(st,L,t,rolloutValue,bd);if(v<bd)bd=v;if(v<Infinity)ex.set(t,v)}}
   if(all)return[...ex];
   let m=Infinity;for(const v of ex.values())if(v<m)m=v;for(const[t,v]of ex)if(v-m<1e-9)return t;return -1}
- /* 기본 정책의 정확한 평균 클릭 수: 정책은 PW로 고르고, 평균은 EW(실제 분포)로 냄 */
+ /* 기본 정책의 정확한 평균 클릭 수: 정책은 TW로 고르고, 평균은 EW(실제 분포)로 냄 */
  function baseExact(x,EW){const st=new Array(N).fill('hidden');st[x]='x';st[41-x]='x';
   const L=[];for(let k=0;k<NT;k++){const t=T[k];if(!t.includes(x)&&!t.includes(41-x))L.push(k)}
   const ew=k=>{const[a,b,c]=T[k];return EW[a]*EW[b]*EW[c]};
@@ -99,4 +94,4 @@ function makeEngine(o){
  /* 칸 t를 누른 뒤 최적으로 진행할 때의 값 */
  const qExact=(st,L,t)=>costAfter(st,L,t,exactValue);
  return{decide,values:(st,L)=>decide0(st,L,1),baseExact,memo,exactValue,qExact,baseCost:(st,L)=>baseCost(st,L)}}
-module.exports={makeEngine,weights,spf,sdf,zdf,SCORES,C,NB,DST,T,N,ctxOf,warnNb,outcome,applyStates,hashKey};
+module.exports={makeEngine,weights,SCORES,C,NB,DST,T,N,ctxOf,warnNb,outcome,applyStates,hashKey};

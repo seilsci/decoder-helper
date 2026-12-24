@@ -4,7 +4,7 @@
 //         out/dist.json  4b 백테스트의 클릭 수별 판 수(새·이전), 요약 아래에 표로도 출력
 //   독립 작업은 병렬로 실행(동시에 JOBS개). 진행률은 progress.js 'verify' 단계로 보고
 //   판정은 z = (새 − 이전) / 판별 차이의 표준오차(음수 = 새가 나음)로:
-//     4a 실제 기록 재생 — 참고만(이전 버전이 외운 판이 섞여 공정하지 않음) / 4b 모델 분포 B4N판(기본 20000) — 유의하게 나쁘지 않음(z < 2)
+//     4a 실제 기록 재생 — 참고만(이전 버전이 답을 외우거나 학습한 판이면 이전 쪽이 좋게 나와 공정하지 않음) / 4b 모델 분포 B4N판(기본 20000) — 유의하게 나쁘지 않음(z < 2)
 //     4c 새 판 예측 — 이전 버전이 학습하지 않은 최근 판을 떼어 두고 다시 학습한 모델 vs 이전 모델의 당첨 세 칸 로그우도. 유의하게 나쁘지 않음(z > −2)
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),{spawn,execFileSync}=require('child_process');
 const V=__dirname,TB=path.dirname(V),ROOT=path.resolve(TB,'../..'),OUT=path.join(V,'out');fs.mkdirSync(OUT,{recursive:true});
@@ -50,7 +50,7 @@ const timer=setInterval(tick,5000);
   // 4a: 판별 클릭(kiboV 출력 3번째 칸)을 짝지어 비교 → 유의하게 나쁘지 않으면(z < 2) 통과. 출력은 out/kibo.old.txt, out/kibo.new.txt
  const kiboG=(d,name)=>run([js('verify/kiboV.js')],{KF:'kibo.txt',...(d?{D:d}:{})},path.join(OUT,'kibo.'+name+'.txt')).then(r=>r.so.trim().split('\n').filter(l=>!l.startsWith('sum')).map(l=>+l.split('\t')[2]));
  const t4a=Promise.all([kiboG(OLDJS,'old'),kiboG(null,'new')]).then(([o,n])=>{if(!o.length||o.length!==n.length||o.some(isNaN)||n.some(isNaN)){R['4a']={pass:false,msg:'실행 오류'};return}
-  const s=pz(o,n);R['4a']={pass:true,info:true,msg:'(참고) '+s.N+'판: 이전 '+s.avg(o).toFixed(3)+' → 새 '+s.avg(n).toFixed(3)+' (차이 '+(s.m>=0?'+':'')+s.m.toFixed(3)+' ± '+s.se.toFixed(3)+', z='+s.z.toFixed(2)+')'}});
+  const s=pz(o,n);R['4a']={pass:true,info:true,msg:'(참고) '+s.N+'판: 이전 '+s.avg(o).toFixed(3)+' → 새 '+s.avg(n).toFixed(3)+' (차이 '+(s.m>=0?'+':'')+s.m.toFixed(3)+' ± '+s.se.toFixed(3)+', z='+s.z.toFixed(2)+')'+(/const PRIOR_SEEN=/.test(fs.readFileSync(OLDJS+'prior.js','utf8'))?' — 이전 버전은 이 판들의 답을 외우고 있어 낮게 나옴, 판정 아님':'')}});
  // 4b: 모델 분포 B4N판(기본 20000)을 1250판 묶음으로, 이전/새 같은 시드 → 유의하게 나으면(z < −1.96) 통과
  const B4N=+process.env.B4N||20000,starts=[];for(let s=0;s<B4N;s+=1250)starts.push(s);
  const sim2=d=>Promise.all(starts.map(s=>run([js('verify/simx.js'),'C',String(s),String(Math.min(1250,B4N-s))],{YMODE:'m',...(d?{D:d}:{})}).then(r=>lastJSON(r.so))))

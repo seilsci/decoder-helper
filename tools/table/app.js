@@ -3,6 +3,7 @@
 //   A.board(✕ 칸들)            새 판(전역 S)을 놓음
 //   A.play(✕ 칸들, 당첨 칸들, 추천)   추천대로 눌러 끝까지 → 누른 순서 [칸 + 결과('h'·'b'·'f'), 남은 칸이 다 정해져 저절로 찾은 칸은 번호만]. 클릭 수는 A.on.clicks()
 //   A.rec() 화면이 하는 추천(표에 있으면 그 칸, 없으면 계산)
+//   A.weights(✕ 칸들)         그 판의 배치 가중치 목록(T 순서, js/prior.js). 2026-12 전의 js 폴더(칸 가중치 모델)를 줘도 됨
 const fs=require('fs'),vm=require('vm'),path=require('path'),JS=path.join(__dirname,'../../js');
 const PAIRS=[9,10,11,12,13,15,18,19,20].map(x=>[x,41-x]),ROWS=[8,9,8,9,8];   // 게임에 나오는 ✕ 쌍 · 줄마다 칸 수
 /* '줄-칸' ↔ 칸 번호 */
@@ -19,8 +20,9 @@ function load(dir,now=[]){
  Object.assign(ctx,{console,setTimeout,location:{search:''}});
  for(const f of['tables.js','algorithm.js','rollout.js','prior.js'])vm.runInContext(fs.readFileSync(path.join(now.includes(f)?JS:dir||process.env.D||JS,f),'utf8'),ctx,{filename:f});
  const run=code=>vm.runInContext(code,ctx);run('var S');
- return{run,on:run('({found,clicks,cands,pend,answer,addObs,outcomes,analyze,state,openRec,sureRec,deepRec,rollInput,rollEngine,rollSP,pfFor})'),...run(`({obs:()=>S.obs,board:xs=>{S={lang:'ko',mode:'play',xs:new Set(xs),hs:new Set(),bs:new Set(),fs:new Set(),os:new Set(),obs:[],n0:0,cl:[]}},
+ return{run,on:run('({found,clicks,cands,pend,answer,addObs,outcomes,analyze,state,openRec,sureRec,deepRec,rollInput,rollEngine})'),...run(`({obs:()=>S.obs,board:xs=>{S={lang:'ko',mode:'play',xs:new Set(xs),hs:new Set(),bs:new Set(),fs:new Set(),os:new Set(),obs:[],n0:0,cl:[]}},
   rec:()=>{const r=openRec();return r==null?deepRec():r},
+  weights(xs){if(typeof priorW==='function')return priorW(xs);this.board(xs);return T.map(t=>triW(t))},
   play(xs,t,rec){
    this.board(xs);const near=i=>NB[i].some(j=>t.includes(j)&&!found().includes(j)),seq=[];
    for(let g=0;found().length<3;g++){
