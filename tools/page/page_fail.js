@@ -2,8 +2,9 @@
 // 언제 썼나: 2026-12-22 사용자 "빈 값, 잘못된 날짜·금액 … 중간에 끊김, 구글이나 외부 사이트가 응답하지 않을 때". js/·index.html·apps-script/Code.gs를 고친 뒤(훅이 저절로)
 // 쓰는 법: node tools/page/page_fail.js        통과 기준: 끝 줄 '모두 통과', 종료 코드 0 (추천·계산이 시뮬레이션과 같은지는 tools/table/verify/ui_plain.js). 언어 글은 L에서 읽어 견주므로 번역을 고쳐도 안 깨짐
 // 기록 서버 = 가짜 시트에 붙인 진짜 Code.gs(tools/test/mock.js). 국가·IP를 알려 주는 곳과 글꼴·통계는 막아 둠. 실제 시트에는 아무것도 안 감
-const path = require('path'), fs = require('fs'), { openPage, servers, web, wait, eq, stepOf, runAll, nap } = require('../test/page'), play = require('./play');
-const ROOT = path.join(__dirname, '..', '..'), UI = fs.readFileSync(path.join(ROOT, 'js', 'ui.js'), 'utf8'), REV = /const APP_REV='(\d+)'/.exec(UI)[1];
+const path = require('path'), fs = require('fs'), { openPage, servers, web, wait, eq, stepOf, runAll, nap } = require('../test/page'), play = require('./play'), { ver, stamp } = require('./ver');
+const ROOT = path.join(__dirname, '..', '..'), UI = fs.readFileSync(path.join(ROOT, 'js', 'ui.js'), 'utf8'), HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), VER = ver();   // VER = 지금 버전(1107-0008 꼴)
+const at = r => VER.replace(/\d+$/, r), html = r => stamp(HTML, at(r)), ui = r => UI.replace("APP_REV='" + VER.slice(-4) + "'", "APP_REV='" + r + "'"), newer = (W, r) => { W.bad['index.html'] = html(r); W.bad['js/ui.js'] = ui(r); };   // 서버에 r번 버전이 올라온 것처럼
 const known = () => { sessionStorage.setItem('dh_cc', 'KR'); sessionStorage.setItem('dh_ip', '0a1b2c'); if (localStorage.getItem('dh_dev') === null) localStorage.setItem('dh_dev', 'ab12cd'); if (localStorage.getItem('dh_lang') === null) localStorage.setItem('dh_lang', 'ko'); };
 const open = async (W, o) => { const srv = servers({ dc: { data: [], log: [], prior: [] } }), P = await openPage(srv, Object.assign({ url: W.url, init: known, now: Date.now(), flow: true }, o)); P.srv = srv.dc; P.rows = n => srv.dc.__sheets[n].filter(r => r && r.length); return P; };
 const X = [10, 31], T = [2, 15, 33];   // ✕ 두 칸 · 당첨 세 칸
@@ -66,11 +67,11 @@ runAll([
     await P.close(); W.close();
   },
   async log => {   // 새 판
-    const W = await web(ROOT), P = await open(W, { quick: { 1500: 20, 2500: 50 }, init: () => { sessionStorage.setItem('dh_cc', 'KR'); sessionStorage.setItem('dh_ip', '0a1b2c'); window.__born = Math.random(); } }), { p } = P, step = stepOf(log, P), born = () => p.evaluate(() => window.__born), next = UI.replace("APP_REV='" + REV + "'", "APP_REV='9999'");
+    const W = await web(ROOT), P = await open(W, { quick: { 1500: 20, 2500: 50 }, init: () => { sessionStorage.setItem('dh_cc', 'KR'); sessionStorage.setItem('dh_ip', '0a1b2c'); window.__born = Math.random(); } }), { p } = P, step = stepOf(log, P), born = () => p.evaluate(() => window.__born), vers = () => p.evaluate(() => [PAGE_VER, APP_VER]);
     await step('새 판: 판 도중에는 안 바꾸고, 끝나면 기록을 보낸 뒤 바꿈(한 번만)', async () => {
-      await start(p, 1); const a = await born(); W.bad['js/ui.js'] = '<html>구글 오류'; await p.evaluate(() => updCheck()); eq(await p.evaluate(() => updTarget), null, '오류 쪽이면'); W.bad['js/ui.js'] = next; await p.evaluate(() => updCheck()); await nap(150); eq([await born(), await p.evaluate(() => !!updW)], [a, true], '판 도중 [그대로, 끝나기를 기다리는 중]');
-      await older(p, 40); await rest(p); if (!await wait(p, b => window.__born !== b, a, 8000)) return '끝나도 안 바뀜'; eq(P.by.dc.length, 1, '바뀌기 전에 보낸 수'); await P.idle(); eq(P.rows('data').map(r => r[0]), [line(X, T)], '바뀌기 전에 보낸 기록'); await p.waitForFunction(() => typeof S !== 'undefined' && S); eq(await p.evaluate(() => S.mode), 'setup', '바뀐 뒤');
-      const c = await born(); await P.idle(); await p.route(/js\/ui\.js\?t=/, r => r.fulfill({ contentType: 'text/javascript', body: UI.replace("APP_REV='" + REV + "'", "APP_REV='7777'") }));   // 서버에는 새 판인데 받은 파일은 아직 옛것일 때(반영이 늦음)
+      await start(p, 1); const a = await born(); W.bad['index.html'] = '<html>구글 오류'; await p.evaluate(() => updCheck()); eq(await p.evaluate(() => updTarget), null, '오류 쪽이면'); newer(W, '9999'); await p.evaluate(() => updCheck()); await nap(150); eq([await born(), await p.evaluate(() => !!updW)], [a, true], '판 도중 [그대로, 끝나기를 기다리는 중]');
+      await older(p, 40); await rest(p); if (!await wait(p, b => window.__born !== b, a, 8000)) return '끝나도 안 바뀜'; eq(P.by.dc.length, 1, '바뀌기 전에 보낸 수'); await P.idle(); eq(P.rows('data').map(r => r[0]), [line(X, T)], '바뀌기 전에 보낸 기록'); await p.waitForFunction(() => typeof S !== 'undefined' && S); eq([await p.evaluate(() => S.mode), await vers()], ['setup', [at('9999'), at('9999')]], '바뀐 뒤 [상태, 연 번호·받은 버전]');
+      const c = await born(); await P.idle(); await p.route(/\/\?t=/, r => r.fulfill({ contentType: 'text/html', body: html('7777') }));   // 서버에는 새 판인데 받은 파일은 아직 옛것일 때(반영이 늦음)
       await p.evaluate(() => { updCheck(); }); if (!await wait(p, x => window.__born !== x && typeof updCheck === 'function', c, 5000)) return '두 번째 새 판에 안 바뀜'; const d = await born(); await P.idle(); await p.evaluate(() => updCheck()); await nap(150); await P.idle(); eq(await born(), d, '같은 판으로 또 새로고침');
     });
     await P.close(); W.close();
@@ -78,7 +79,22 @@ runAll([
   async log => {   // 새 판 + 국가를 늦게 받을 때도 기록이 먼저
     const W = await web(ROOT), P = await open(W, { quick: true, init: () => { window.__born = Math.random(); } }), { p } = P, step = stepOf(log, P); await p.route(/country\.is|ipwho|1\.1\.1\.1|ipify/, () => { });   // 답이 끝내 안 옴
     await step('새 판: 국가를 기다리는 동안에도 기록을 보낸 뒤에 새로고침', async () => {
-      await start(p, 1); const a = await p.evaluate(() => window.__born); W.bad['js/ui.js'] = UI.replace("APP_REV='" + REV + "'", "APP_REV='9999'"); await p.evaluate(() => updCheck()); await older(p, 40); await rest(p); if (!await wait(p, b => window.__born !== b, a, 9000)) return '안 바뀜'; eq(P.by.dc.length, 1, '바뀌기 전에 보낸 수'); await until(() => P.rows('data').length); eq(P.rows('data').map(r => r[0]), [line(X, T)], '바뀌기 전에 보낸 기록');
+      await start(p, 1); const a = await p.evaluate(() => window.__born); newer(W, '9999'); await p.evaluate(() => updCheck()); await older(p, 40); await rest(p); if (!await wait(p, b => window.__born !== b, a, 9000)) return '안 바뀜'; eq(P.by.dc.length, 1, '바뀌기 전에 보낸 수'); await until(() => P.rows('data').length); eq(P.rows('data').map(r => r[0]), [line(X, T)], '바뀌기 전에 보낸 기록');
+    });
+    await P.close(); W.close();
+  },
+  async log => {   // 파일 주소의 버전 번호(tools/page/ver.js): 브라우저가 저장해 둔 옛 파일과 새 파일이 섞여도 열자마자 모두 새것으로, 하던 판은 그대로
+    const W = await web(ROOT), P = await open(W, { quick: { 1500: 20, 3000: 20 } }), { p } = P, step = stepOf(log, P), bare = [], game3 = () => p.evaluate(() => [S.mode, S.obs.length, [...S.xs]]);
+    p.on('request', r => { const u = new URL(r.url()); if (r.url().startsWith(W.url) && /\.(js|css)$/.test(u.pathname) && u.searchParams.get('v') !== VER) bare.push(u.pathname + u.search); });
+    await step('파일 주소: 모든 js·css에 지금 버전 번호가 붙음', async () => { if (HTML !== stamp(HTML, VER)) return 'index.html이 지금 버전이 아님 → node tools/page/ver.js'; await p.reload(); if (!await wait(p, () => typeof LC2 !== 'undefined')) return '추가 언어를 안 받음'; eq(bare, [], '번호가 없거나 다른 주소'); });
+    for (const [name, f, old] of [['저장돼 있던 옛 index.html이 새 파일을 부르면', 'index.html', html('0001')], ['새 index.html인데 ui.js만 옛것이면', 'js/ui.js', ui('0001')]]) await step('섞임: ' + name + ' 열자마자 새것으로(하던 판은 그대로)', async () => {
+      await p.evaluate(() => sessionStorage.removeItem('dh_upd')); await start(p, 3); const a = await game3(); let n = 0; W.bad[f] = () => n++ ? undefined : old; await p.reload(); if (!await wait(p, v => typeof PAGE_VER !== 'undefined' && PAGE_VER === v && APP_VER === v && !S.busy, VER)) return '안 바뀜 ' + await p.evaluate(() => PAGE_VER + ' ' + APP_VER); eq([await game3(), n > 1], [a, true], '[하던 판, 다시 받음]'); delete W.bad[f];
+    });
+    await step('새 판: 추가 언어를 받는 동안 찾아도 하던 판이 안 지워짐', async () => {
+      await start(p, 3); const a = await game3(), once = [0, 0]; let go = () => { }; const late = new Promise(z => { go = z; });   // 처음 여는 것만 지금 버전, 그 뒤로는 서버에 새 버전. 추가 언어는 go()를 부를 때까지 안 옴
+      W.bad['index.html'] = (n, u) => !/\?t=/.test(u) && !once[0]++ ? undefined : html('9999'); W.bad['js/ui.js'] = () => once[1]++ ? ui('9999') : undefined; W.bad['js/lang2.js'] = () => late.then(() => undefined);
+      await p.evaluate(() => { localStorage.setItem('dh_lang', 'ca'); sessionStorage.removeItem('dh_upd'); }); p.reload().catch(() => { }); await nap(700); go();
+      if (!await wait(p, () => typeof updW !== 'undefined' && updW && S && document.getElementById('bh').textContent === (L.ca || {}).hint, null, 9000)) return '새 버전을 못 찾음 ' + JSON.stringify(await game3()); eq(await game3(), a, '하던 판(끝날 때까지 기다림)');
     });
     await P.close(); W.close();
   },

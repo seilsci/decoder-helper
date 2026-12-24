@@ -11,7 +11,7 @@ function loadL2(cb){
  if(cb)L2cb.push(cb);
  if(L2===2){L2cb.splice(0).forEach(f=>f());return}
  if(L2===1)return;
- L2=1;const s=document.createElement('script');s.src='js/lang2.js';
+ L2=1;const s=document.createElement('script');s.src='js/lang2.js?v='+APP_VER;
  s.onload=()=>{L2=2;mergeLC2();L2cb.splice(0).forEach(f=>{try{f()}catch(e){console.error(e)}})};
  s.onerror=()=>{L2=0;L2cb.splice(0).forEach(f=>{try{f()}catch(e){console.error(e)}})}; /* 못 받아도 시작은 함(다음에 언어 창을 열 때 다시 시도) */
  document.head.appendChild(s)}
@@ -22,7 +22,7 @@ const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가
 const REC_URL='https://script.google.com/macros/s/AKfycbw_6H2IjYti4RM224PFnpQDknAGaF9g0Rjkel9GvOr---5WEJZzPMIOpIhhqGJShp1QqA/exec';
 const REC_MIN_MS=10000;
 /* 기록에 함께 보내는 것: 사용 버전(학습 판 수-APP_REV), 기기 ID(이 브라우저에 저장한 무작위 6자), IP 코드(IP를 해시한 짧은 값, IP 원본은 보내지 않음) */
-const APP_REV='0007'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
+const APP_REV='0008'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 올린 뒤 node tools/page/ver.js(파일 주소의 번호). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
 const APP_VER=(typeof PRIOR_EXPO!=='undefined'?Math.max(...PRIOR_EXPO):0)+'-'+APP_REV; /* 예: 1107-0002 (master.sh가 모델을 다시 맞추면 앞 숫자가 자동으로 바뀜) */
 const DEV_ID=(()=>{try{let v=localStorage.getItem('dh_dev');if(!v){v=Math.random().toString(36).slice(2,8);localStorage.setItem('dh_dev',v)}return v}catch(e){return ''}})();
 let IP_CODE='',CC='';
@@ -287,30 +287,33 @@ document.onclick=e=>{const el=e.target.closest('[data-a],[data-i]');if(!el)retur
 document.addEventListener('input',e=>{if(e.target.id=='lq'){S.q=e.target.value;S.pg=0;fillLg()}});
 function boot(){ /* 저장된 판이 있으면 이어서 시작 (! 질문이 남아 있으면 질문부터). 저장본 때문에 시작이 실패하면 저장본을 버리고 새로 시작 */
  try{restoreGame();if(S.mode=='play')go();render();track()}
- catch(e){console.error(e);try{localStorage.removeItem(SAVE_KEY)}catch(_){}const l=S.lang;init();S.lang=l;render()}}
-/* ── 새 버전 자동 적용: 서버의 prior.js·ui.js로 버전(APP_VER과 같은 방식)을 캐시 없이 확인 → 다르면 파일을 서버에서 다시 받아 브라우저 저장본을 덮어쓴 뒤 새로고침.
+ catch(e){console.error(e);try{localStorage.removeItem(SAVE_KEY)}catch(_){}const l=S.lang;init();S.lang=l;render()}
+ finally{updStart()}}
+/* ── 새 버전 자동 적용: index.html이 부르는 파일 주소마다 버전 번호(?v=, tools/page/ver.js)가 있어 옛 파일과 새 파일이 섞이지 않음.
+   서버의 index.html을 캐시 없이 읽어 그 번호가 이 화면을 연 번호(PAGE_VER)나 받은 파일의 버전(APP_VER)과 다르면 → 새 index.html과 거기 적힌 파일을 다시 받아 브라우저 저장본을 덮어쓴 뒤 새로고침.
    판 도중에는 하지 않음(판이 끝났거나 시작 전, 또는 화면이 가려졌을 때만. 끝난 판의 기록을 보내는 중이면 보낸 뒤). 판 도중에 찾으면 1.5초마다 보다가 판이 끝나자마자 바로(입력 칸에 치는 중이면 끝난 뒤)
    (2026-12-19 사용자 "디코더는 게임을 진행중에는 자동 새로고침을 하지 않는 형태로" — 예전엔 판이 끝나도 화면을 가리거나 10분 뒤 확인까지 기다림).
+   연 번호와 받은 파일의 버전이 다르면(저장돼 있던 옛 index.html이 새 파일을 부름) 추천이 안 뜰 수 있어, 열자마자 바로 바꿈(하던 판은 저장했다가 이어서).
    같은 목표 버전으로는 한 번만 시도(서버 반영이 늦어도 무한 새로고침 없음) ── */
-const UPD_FILES=['./','index.html','js/lang.js','js/lang2.js','js/tables.js','js/algorithm.js','js/rollout.js','js/prior.js','js/ui.js'];
+const PAGE_VER=(document.currentScript.src.match(/\?v=([\w-]+)/)||[])[1]||APP_VER;
 let updTarget=null;
-async function serverVer(){
- const get=async f=>{const r=await fetch(f+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(f);return r.text()};
- const[pj,uj]=await Promise.all([get('js/prior.js'),get('js/ui.js')]);
- const m=pj.match(/const PRIOR_EXPO=(\[[^\]]*\])/),r=uj.match(/const APP_REV='([^']*)'/);
- if(!m||!r)return null;return Math.max(...JSON.parse(m[1]))+'-'+r[1]}
-const updSafe=()=>!recN&&(document.visibilityState==='hidden'||!(S.mode==='play'&&S.obs.length>S.n0&&found().length<3)&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)));
+const updHtml=async(f,cache)=>{const r=await fetch(f,{cache});if(!r.ok)throw new Error(f);return r.text()};
+const serverVer=async()=>((await updHtml('./?t='+Date.now(),'no-store')).match(/js\/ui\.js\?v=([\w-]+)/)||[])[1];
+const updSafe=now=>!recN&&(now||document.visibilityState==='hidden'||!(S.mode==='play'&&S.obs.length>S.n0&&found().length<3)&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)));
 let updW=0;
-async function updApply(){
+async function updApply(now){
  if(!updTarget)return;
- if(!updSafe()){if(!updW)updW=setInterval(()=>{if(updSafe()){clearInterval(updW);updW=0;updApply()}},1500);return}
- try{if(sessionStorage.getItem('dh_upd')===updTarget)return;sessionStorage.setItem('dh_upd',updTarget)}catch(e){}
+ if(!updSafe(now)){if(!updW)updW=setInterval(()=>{if(updSafe()){clearInterval(updW);updW=0;updApply()}},1500);return}
+ try{if(sessionStorage.getItem('dh_upd')===updTarget)return;sessionStorage.setItem('dh_upd',updTarget)}catch(e){if(now)return} /* 저장이 막힌 브라우저에서 열자마자 바꾸기를 되풀이하지 않게 */
  saveGame();
- try{await Promise.all(UPD_FILES.map(f=>fetch(f,{cache:'reload'}).catch(()=>{})))}catch(e){}
+ try{const h=await updHtml('./','reload'),a=[...h.matchAll(/ (?:src|href)="((?:js\/|style\.css)[^"]*)"/g)].map(m=>m[1]);
+  await Promise.all(['index.html','js/lang2.js?v='+updTarget,...a].map(f=>fetch(f,{cache:'reload'}).catch(()=>{})))}catch(e){}
  location.reload()}
-async function updCheck(){
- try{const v=await serverVer();if(v&&v!==APP_VER){updTarget=v;updApply()}}catch(e){}}
-setTimeout(updCheck,3000);setInterval(updCheck,10*60*1000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck();else updApply()});
+async function updCheck(now){
+ try{const v=await serverVer();if(v&&(v!==PAGE_VER||v!==APP_VER)){updTarget=v;updApply(now)}}catch(e){}}
+function updStart(){ /* 저장된 판을 되살린 뒤에(boot 끝) 부름 — 그 전에 새로고침하면 saveGame이 빈 판으로 하던 판을 지움 */
+ if(PAGE_VER===APP_VER)setTimeout(()=>updCheck(),3000);else updCheck(true);
+ setInterval(()=>updCheck(),10*60*1000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck();else updApply()})}
 if(needL2())loadL2(()=>{S.lang=load();boot()}); /* 시작 언어가 추가 언어일 수 있으면 lang2.js를 먼저 받고 시작 */
 else{boot();setTimeout(()=>loadL2(),1500)} /* 아니면 바로 시작하고 추가 언어는 뒤에서 미리 받아 둠 */

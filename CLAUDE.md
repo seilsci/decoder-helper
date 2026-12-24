@@ -30,16 +30,16 @@ Asphalt Legends 디코더 이벤트 비공식 도구. https://seilsci.github.io/
 - 이 저장소: 실험은 끝까지 — 시험할 수 있는 건 다 하고 수치가 가장 좋은 쪽으로, 코드는 다 끝낸 뒤 한꺼번에. 같은 데이터로 비교하고 새 기록이 오면 편향 방향을 자주 확인. 표·모델 갱신은 master.sh 검증 기준 그대로. 시트 스크린샷의 특이 행(예전 버전·장난판·중복판)을 짚어 줌.
 
 ## 고치는 순서 (시험은 push 때 훅이 바뀐 것만 저절로)
-- 화면(index.html·style.css·js/): 고침 → `python3 tools/pages/page_ver.py index.html`(공통 오류 상자·판 번호) → `node tools/table/verify/ui_plain.js 25`·`node tools/page/page_fail.js`. 추천 계산기는 js/rollout.js 하나(화면·표 만들기 도구가 같이 씀) → `node tools/table/eng_same.js`·`chktab.js`.
+- 화면(index.html·style.css·js/): 고침 → js/ui.js의 APP_REV +1 → `node tools/page/ver.js`(파일 주소의 버전 번호 ?v=, 옛 파일과 섞이지 않게) → `python3 tools/pages/page_ver.py index.html`(공통 오류 상자) → `node tools/table/verify/ui_plain.js 25`·`node tools/page/page_fail.js`. 추천 계산기는 js/rollout.js 하나(화면·표 만들기 도구가 같이 씀) → `node tools/table/eng_same.js`·`chktab.js`.
 - 기록 서버(apps-script/): `node tools/test/gs_check.js && node tools/test/same_result.js - decoder`. 표·모델은 `bash tools/table/master.sh`(notes/03).
 
 ## 꼭 지킬 것
 - 일반 화면의 칸 확률은 항상 균등(js/ui.js shownP). 가중치는 `?w=1`일 때만.
 - Apps Script: apps-script/를 main에 올리면 Actions가 같은 배포를 새 버전으로(REC_URL 유지). 손으로 할 땐 배포 → 배포 관리 → 연필 → 새 버전. "새 배포"는 기록이 끊김.
-- 10초 미만 판은 화면(REC_MIN_MS)이 안 보냄. 화면·기록 코드를 고치면 버전 I칸(APP_REV, js/ui.js) +1.
+- 10초 미만 판은 화면(REC_MIN_MS)이 안 보냄. 화면·기록 코드를 고치면 버전 I칸(APP_REV) +1 — index.html의 파일 주소 번호와 다르면 시험(page_fail)이 막음.
 
 ## 지금 (2026-12-24)
-- 하는 중인 일 없음. 새 당첨 모델(게임이 세 칸을 놓는 방법, notes/01)과 그 모델로 PC에서 만든 시작 표를 사이트에 넣음(버전 1107-0007): 실제 1,107판 다시 풀기 9.30 → 9.09. 실제로 얼마나 줄었는지는 새 판의 D열(I칸 1107-0007)로 봄(옛 버전은 약 9.3). 판만 늘었을 때는 표를 다시 안 만듦(notes/03), 다음 시즌이 시작되면 놓는 방법이 그대로인지부터(notes/04). 백테스트 값은 상대 비교만. 탈락 시험은 notes/02 확인 뒤 다시 하지 않음(다음 시즌 예외).
+- 하는 중인 일 없음. 새 당첨 모델(게임이 세 칸을 놓는 방법, notes/01)과 그 모델로 PC에서 만든 시작 표를 사이트에 넣음(버전 1107-0007부터): 실제 1,107판 다시 풀기 9.30 → 9.09. 실제로 얼마나 줄었는지는 새 판의 D열(I칸 1107-0007 이상)로 봄(옛 버전은 약 9.3). 판만 늘었을 때는 표를 다시 안 만듦(notes/03), 다음 시즌이 시작되면 놓는 방법이 그대로인지부터(notes/04). 백테스트 값은 상대 비교만. 탈락 시험은 notes/02 확인 뒤 다시 하지 않음(다음 시즌 예외).
 - 2026-12 구조변경·최적화에서 바꾼 것·속도 전후·지운 것·되돌리는 법은 household-ledger notes/17.
 
 ## 기록 규칙 (토큰 아끼기, 7곳 공통)

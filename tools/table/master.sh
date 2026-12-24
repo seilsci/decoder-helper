@@ -46,7 +46,7 @@ merge(){
   echo; say "입력이 없어 머지하지 않았습니다. 나중에: tools/table/master.sh --merge"; return 1; fi
  [ -f baseline.next.json ] && cp baseline.next.json baseline.json   # 다음 비교의 기준
  local N F files=(); N=$(grep -c . records.txt)
- for F in js/prior.js js/tables.js tools/table/records.txt tools/table/baseline.json tools/table/steptimes.json tools/table/verify/records.json tools/table/verify/kibo.txt; do [ -e "$ROOT/$F" ] && files+=("$F"); done
+ for F in index.html js/prior.js js/tables.js tools/table/records.txt tools/table/baseline.json tools/table/steptimes.json tools/table/verify/records.json tools/table/verify/kibo.txt; do [ -e "$ROOT/$F" ] && files+=("$F"); done
  git -C "$ROOT" -c core.safecrlf=false add -- "${files[@]}" || return 1
  if ! git -C "$ROOT" diff --cached --quiet; then
   git -C "$ROOT" commit -q -m "판 기록 ${N}판으로 당첨 모델과 시작 표(OPENX1-13) 다시 계산 (master.sh, 검증 통과)" || return 1; fi
@@ -84,6 +84,7 @@ say "모델 학습 진행중"; t=$(now)
 node fitmodel.js --write; frc=$?
 kill $tk 2>/dev/null; wait $tk 2>/dev/null
 [ $frc = 0 ] || { say "모델 학습 실패"; exit 1; }
+node ../page/ver.js || exit 1   # 학습 판 수가 바뀌면 버전도 바뀜 → index.html의 파일 주소 번호도 같이(안 맞으면 화면이 스스로 새로고침함)
 node progress.js done fit $(( $(now) - t )); say "모델 학습 완료"
 
 # 모델이나 계산 코드가 지난번과 다르면 지난 결과를 지우고 처음부터 (진행 표시 줄(PROG)만 바뀐 것은 무시)

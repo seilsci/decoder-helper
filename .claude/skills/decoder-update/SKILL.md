@@ -18,12 +18,12 @@ description: 디코더 헬퍼(decoder-helper)에서 새 판 기록을 받아 ①
 **표·모델 갱신**
 1. PC면 사용자에게 "PC Git Bash에서 `tools/table/master.sh`"만 안내. 클라우드면 받은 기록을 넣고(`mv tools/table/records.new.txt tools/table/records.txt`, 빠뜨리면 옛 기록으로 계산) `tools/table/master.sh --no-fetch`를 `run_in_background`로(4코어 1시간 안팎, 진행률·끝날 시각은 저절로 찍힘). 멈췄다 다시 켜면 끝난 단계는 건너뜀.
 2. 검증 결과를 그대로 받아들임(기준은 notes/03, 손으로 바꾸지 않음. 이득 없는 ✕ 쌍은 revert.js가 이전 표로 되돌림).
-3. 통과했으면 사용자 확인 뒤 `tools/table/master.sh --merge --yes`. APP_REV(js/ui.js)는 0001부터 다시.
+3. 통과했으면 사용자 확인 뒤 `tools/table/master.sh --merge --yes`. APP_REV(js/ui.js)는 0001부터 다시 → `node tools/page/ver.js`.
 
 **가설·엔진 시험**(갱신보다 먼저, 필요할 때만) → 같은 폴더의 `detail.md`.
 
 **화면·기록 코드**
-1. 고치고 `js/ui.js`의 APP_REV +1(I칸 버전).
+1. 고치고 `js/ui.js`의 APP_REV +1(I칸 버전) → `node tools/page/ver.js`(index.html의 파일 주소 번호 ?v=).
 2. 추천 계산(js/rollout.js·algorithm.js·prior.js)을 건드렸으면 `node tools/table/eng_same.js`(기준 계산기와 칸마다 같은지)와 `node tools/table/chktab.js`(표 열쇠가 화면에서 쓰이는지).
 3. 속도를 고쳤으면 `node tools/test/lighthouse.js index.html --old=origin/main`(notes/08 3번).
 
