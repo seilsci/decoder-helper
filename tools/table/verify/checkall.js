@@ -43,8 +43,8 @@ const timer=setInterval(tick,5000);
   R[1]={pass:g.length===9&&!bad.length,msg:g.length!==9?'cmp 결과 '+g.length+'/9쌍':bad.length?'손해 쌍 '+bad.join(','):(gn.length?'새 표 '+gn.length+'쌍 pf 최소 +'+Math.min(...gn.map(d=>d.gain.pf)).toExponential(2)+', real 최소 +'+Math.min(...gn.map(d=>d.gain.real)).toExponential(2):'새 표 0쌍')+(kept.length?', 이전 표 유지 '+kept.join(','):'')}}
  // 2~4 병렬
  const t2=run([js('chktab.js')]).then(r=>{const j=lastJSON(r.so);R[2]={pass:r.code===0&&!!j&&j.bad===0,msg:j?'열쇠 '+j.keys+'·넷째 다섯째 수 '+j.moves+' 맞음, bad '+j.bad+(j.bad?' ('+j.sample[0]+')':''):'실행 오류: '+r.se.trim().split('\n').slice(-1)[0]}});
- let hasPW=true;try{require.resolve('playwright',{paths:[V]})}catch(e){hasPW=false}
- const t3=hasPW?run([js('verify/ui_plain.js'),'25']).then(r=>{const j=lastJSON(r.so);
+ let PW='';try{PW=path.dirname(path.dirname(require.resolve('playwright',{paths:[V]})))}catch(e){}   // PC는 tools/table/node_modules에 깔려 있어 tools/test/page.js가 못 찾음 → 그 폴더를 알려 줌
+ const t3=PW?run([js('verify/ui_plain.js'),'25'],{NODE_PATH:[PW,process.env.NODE_PATH].filter(Boolean).join(path.delimiter)}).then(r=>{const j=lastJSON(r.so);
    R[3]={pass:!!j&&j.matchSim===25&&j.errs.length===0,msg:j?'matchSim '+j.matchSim+'/25, errs '+j.errs.length+(j.errs.length?' ('+j.errs[0]+')':''):'실행 오류: '+r.se.trim().split('\n').slice(-2).join(' ')}})
   :Promise.resolve(R[3]={pass:false,msg:'playwright 없음 — tools/table에서 npm install && npx playwright install chromium'});
   // 4a: 판별 클릭(kiboV 출력 3번째 칸)을 짝지어 비교 → 유의하게 나쁘지 않으면(z < 2) 통과. 출력은 out/kibo.old.txt, out/kibo.new.txt
