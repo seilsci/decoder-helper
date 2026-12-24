@@ -3,7 +3,7 @@
 // 쓰는 법: node tools/table/analysis/rep.js [기록 파일, 기본 ../records.txt] [모의 되풀이 수, 기본 2000]
 //   → 겹친 판 쌍 수마다 실제 | 모델 평균 ± 표준편차 | p(모델로 뽑아도 실제만큼 나온 비율, 0.05보다 작으면 모델보다 많이 겹침)
 //     기억을 섞은 모델((1−λ) × 모델 + λ × 앞서 나온 당첨 세 칸)의 3겹 교차검증 개선(nats). 5 nats 미만은 의미 없음 → 기억을 넣지 않음(1,107판이 그럼)
-const{G,N,T,TK,LP,POS,W,PAIRS,C}=require('./hyp.js'),R=+process.argv[3]||2000;
+const{G,N,T,TK,LP,POS,W,C}=require('./hyp.js'),R=+process.argv[3]||2000;
 const at=new Map(C.map((c,i)=>[c.r+','+c.x,i])),mirror=f=>T.map(t=>TK.get(t.map(f).sort((a,b)=>a-b).join())),LR=mirror(i=>at.get(C[i].r+','+(8-C[i].x))),PT=mirror(i=>41-i);
 const TWO=T.map(([a,b,c])=>[a*64+b,a*64+c,b*64+c]),same=ks=>{const m=new Map();let s=0;for(const k of ks){const n=m.get(k)||0;s+=n;m.set(k,n+1)}return s};   // 같은 열쇠끼리의 쌍 수
 /* 판 목록 → 겹친 쌍 수들. 거울은 다른 배치끼리만 셈 */
