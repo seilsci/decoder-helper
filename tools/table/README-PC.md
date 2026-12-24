@@ -75,6 +75,7 @@ OPEN 4 진행중
 ```bash
 tools/table/master.sh --yes        # y/n 묻지 않음
 tools/table/master.sh --no-fetch   # 시트에서 받지 않고 지금 records.txt 사용
+tools/table/master.sh --no-revert  # 이전 표가 나은 쌍도 되돌리지 않고 새 표를 남김(모델의 종류를 바꾼 뒤 첫 계산, 까닭은 notes/03)
 tools/table/master.sh --merge      # 검증 통과 뒤 Enter를 못 눌렀을 때 머지만 다시 (--merge --yes 는 Enter 없이)
 JOBS=6 tools/table/master.sh       # 동시에 돌릴 계산 수를 줄이기(PC를 같이 쓸 때)
 ```

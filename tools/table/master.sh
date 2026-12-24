@@ -5,16 +5,17 @@
 #   tools/table/master.sh --yes       기록 확인(y/n)과 머지 전 Enter를 묻지 않음
 #   tools/table/master.sh --no-fetch  시트에서 받지 않고 지금 records.txt 사용
 #   tools/table/master.sh --merge     검증을 통과한 결과를 main에 머지만 (verify/out/summary.json 필요, --yes면 Enter 없이)
+#   tools/table/master.sh --no-revert 이전 표가 나은 쌍도 되돌리지 않고 새 표를 남김(모델의 종류를 바꾼 뒤 첫 계산 — 까닭은 notes/03)
 #   JOBS=6 tools/table/master.sh      동시에 돌릴 계산 수 (기본: min(9, CPU 스레드 수))
 #
 # 출력은 모두 tools/table/master.log에 남음. 터미널에서는 진행 줄("○○ 진행중 · N% 완료 ...") 한 줄을 덮어쓰고 단계 완료·실패 줄만 새 줄로(logtee.js).
 # 실행 중에는 master.pid가 있음(Claude Code 상태 줄 statusline.js가 봄).
 cd "$(dirname "$0")" || exit 1
 TB=$(pwd); ROOT=$(cd ../.. && pwd); R=$ROOT/js/tables.js
-YES=0; FETCH=1; MERGE_ONLY=0
+YES=0; FETCH=1; MERGE_ONLY=0; REVERT=1
 for a in "$@"; do case $a in
- --yes|-y) YES=1;; --no-fetch) FETCH=0;; --merge) MERGE_ONLY=1;;
- -h|--help) sed -n 2,10p "$0"; exit 0;;
+ --yes|-y) YES=1;; --no-fetch) FETCH=0;; --merge) MERGE_ONLY=1;; --no-revert) REVERT=0;;
+ -h|--help) sed -n 2,11p "$TB/${0##*/}"; exit 0;;
  *) echo "모르는 옵션: $a (--help 참고)"; exit 1;; esac; done
 command -v node >/dev/null || { echo "node를 찾을 수 없습니다. tools/table/README-PC.md를 참고해 Node.js를 설치하세요."; exit 1; }
 command -v git >/dev/null || { echo "git을 찾을 수 없습니다."; exit 1; }
@@ -132,7 +133,7 @@ node apply.js 13 "$R" || exit 1
 node -e 'const fs=require("fs"),p=process.argv[1],n=process.argv[2];fs.writeFileSync(p,fs.readFileSync(p,"utf8").replace(/(현재 표\(OPENX1~13\): )\d+판/,"$1"+n+"판"))' "$R" "$(grep -c . records.txt)"
 rm -f cmp/c.*; node runpar.js cmp cmp/c "$PAIRS" node cmp.js || { say "비교 실패"; exit 1; }
 node mkbase.js baseline.next.json || exit 1
-node revert.js "$R" || { say "손해 쌍 되돌리기 실패"; exit 1; }   # 새 표가 이전 표보다 낫지 않은 쌍은 이전 표로
+[ $REVERT = 0 ] || node revert.js "$R" || { say "손해 쌍 되돌리기 실패"; exit 1; }   # 새 표가 이전 표보다 낫지 않은 쌍은 이전 표로
 node progress.js done cmp $(( $(now) - t )); say "표 쓰기·비교 완료"
 # ── 6. 머지 전 4가지 확인 ──
 say "검증 진행중"; t=$(now)
