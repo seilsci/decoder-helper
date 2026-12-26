@@ -1,5 +1,5 @@
-/* 화면 / 입력 — 상태(S), 기록 전송(track), 이어하기(저장·복원), 언어 선택창, 그리기(render), 탭·버튼 처리. 맨 끝에서 저장된 판을 복원한 뒤 render()로 시작 */
-/* global ti, lg, bd, tl, bh, bu, br, msg, cn, ov, st */ /* index.html의 id로 바로 부르는 칸(올리기 전 파일 점검이 '없는 이름'으로 안 보게) */
+/* 화면 / 입력 — 차례: 추가 언어 받기 · 기록 보내기(track) · 언어 고르기 · 판 상태(S) · 이어하기(저장·복원) · 언어 창 · 그리기(셈 viewOf → 그림 render) · 누르기(tap·ACT) · 시작(boot) · 새 버전 적용. 맨 끝에서 저장된 판을 되살린 뒤 시작 */
+/* global ti, lg, bd, tl, bh, bu, br, msg, cn, ov */ /* index.html의 id로 바로 부르는 칸(올리기 전 파일 점검이 '없는 이름'으로 안 보게) */
 /* 언어 검색용 국가 코드: lang.js의 LC와 lang2.js의 LC2를 합쳐서 사용 (언어코드 -> [ISO alpha-2, alpha-3, 숫자]). 언어를 추가할 때는 lang.js / lang2.js 쪽에 넣음 */
 const LCODES=(typeof LC!=='undefined')?LC:{}; /* 국가 코드는 lang.js의 LC를 그대로 사용 */
 const mergeLC2=()=>{if(typeof LC2!=='undefined')for(const k in LC2)LCODES[k]=[...new Set((LCODES[k]||[]).concat(LC2[k]))]}; /* lang2.js가 이미 이어 붙였어도 중복 없이 */
@@ -22,7 +22,7 @@ const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가
 const REC_URL='https://script.google.com/macros/s/AKfycbw_6H2IjYti4RM224PFnpQDknAGaF9g0Rjkel9GvOr---5WEJZzPMIOpIhhqGJShp1QqA/exec';
 const REC_MIN_MS=10000;
 /* 기록에 함께 보내는 것: 사용 버전(학습 판 수-APP_REV), 기기 ID(이 브라우저에 저장한 무작위 6자), IP 코드(IP를 해시한 짧은 값, IP 원본은 보내지 않음) */
-const APP_REV='0008'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 올린 뒤 node tools/page/ver.js(파일 주소의 번호). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
+const APP_REV='0009'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 올린 뒤 node tools/page/ver.js(파일 주소의 번호). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
 const APP_VER=(typeof PRIOR_EXPO!=='undefined'?Math.max(...PRIOR_EXPO):0)+'-'+APP_REV; /* 예: 1107-0002 (master.sh가 모델을 다시 맞추면 앞 숫자가 자동으로 바뀜) */
 const DEV_ID=(()=>{try{let v=localStorage.getItem('dh_dev');if(!v){v=Math.random().toString(36).slice(2,8);localStorage.setItem('dh_dev',v)}return v}catch(e){return ''}})();
 let IP_CODE='',CC='';
@@ -45,25 +45,24 @@ async function ccFetch(){
   setIP(await ipHash(ip))}catch(e){}})();
 const lab=i=>(C[i].r+1)+'-'+(C[i].c+1);
 let recN=0; /* 아직 보내는 중인 판 기록 수: 0이 아니면 새 버전으로 새로고침하지 않음(updSafe) */
+/* 끝난 판이면 기록을 한 번만 보냄(✕ 두 칸만 표시하고 처음부터 입력한 판, 10초 미만은 빼고) */
 function track(){
  if(S.mode!=='play'||S.n0!==0||!S.t0||S.xs.size!==2)return;
  if(found().length<3){S.t1=0;return}
  if(!S.t1)S.t1=Date.now(); /* 다 찾은 때: 그 뒤에 화면을 눌러도 걸린 시간이 늘지 않음(10초 미만 판이 나중에 보내지지 않게) */
- const X=[...S.xs].sort((a,b)=>a-b),Y=found().slice().sort((a,b)=>a-b);
- const line='x : '+X.map(lab).join(' ')+' y : '+Y.map(lab).join(' ');
+ const up=(a,b)=>a-b,X=[...S.xs].sort(up),Y=found().sort(up),line='x : '+X.map(lab).join(' ')+' y : '+Y.map(lab).join(' ');
  if(S.sent===line||S.t1-S.t0<REC_MIN_MS)return;
  S.sent=line;recN++;
- const clicks=S.obs.filter(o=>'bhf'.includes(o.k)&&!o.manual).length-S.n0; /* 화면 하단 카운트와 같은 값 */
- const secs=Math.round((S.t1-S.t0)/1000);
- const lang=String((L[S.lang]&&L[S.lang].lang)||S.lang).replace(/[\t\r\n]/g,' ');
- /* 추천대로만 눌렀다면 몇 번에 끝났는지(같은 x·당첨 칸으로 추천을 그대로 따라 다시 둠). 계산이 실패하면 빈 칸 */
- setTimeout(async()=>{let rc='';try{rc=recClicks(X,Y)}catch(e){console.error(e)}
-  if(!CC)try{await Promise.race([ccFetch(),new Promise(r=>setTimeout(r,2500))])}catch(e){} /* 국가를 아직 못 받았으면 보내기 전에 한 번 더(최대 2.5초) */
-  const body=line+'\t'+clicks+'\t'+secs+'\t'+lang+'\t'+rc+'\t'+APP_VER+'\t'+DEV_ID+'\t'+IP_CODE+'\t'+CC+'\t'+tzOf();
-  try{fetch(REC_URL,{method:'POST',mode:'no-cors',body:body,keepalive:true}).catch(()=>{})}catch(e){} /* 못 보내면 그 판 기록만 빠짐 */
-  recN--;
-  if(typeof updTarget!=='undefined'&&updTarget)setTimeout(updApply,2500)},50);
-}
+ const lang=String((L[S.lang]&&L[S.lang].lang)||S.lang).replace(/[\t\r\n]/g,' '),head=[line,clicks(),Math.round((S.t1-S.t0)/1000),lang];
+ setTimeout(()=>sendRec(head,X,Y),50)}
+/* 기록 한 줄을 보냄. head = 기보·몇 번·몇 초·언어(칸 차례는 apps-script/Code.gs readGame_), 못 보내면 그 판 기록만 빠짐 */
+async function sendRec(head,X,Y){
+ let rc='';try{rc=recClicks(X,Y)}catch(e){console.error(e)} /* 추천대로만 눌렀다면 몇 번에 끝났는지(같은 x·당첨 칸으로 추천을 그대로 따라 다시 둠). 계산이 실패하면 빈 칸 */
+ if(!CC)try{await Promise.race([ccFetch(),new Promise(r=>setTimeout(r,2500))])}catch(e){} /* 국가를 아직 못 받았으면 보내기 전에 한 번 더(최대 2.5초) */
+ const body=[...head,rc,APP_VER,DEV_ID,IP_CODE,CC,tzOf()].join('\t');
+ try{fetch(REC_URL,{method:'POST',mode:'no-cors',body,keepalive:true}).catch(()=>{})}catch(e){}
+ recN--;
+ if(updTarget)setTimeout(updApply,2500)}
 /* 같은 x 두 칸과 당첨 세 칸으로, 처음부터 추천 칸만 눌렀을 때의 클릭 수 (화면 하단 카운트와 같은 셈). 지금 판 상태 S는 건드리지 않음 */
 function recClicks(X,Y){
  const keep=S;
@@ -78,21 +77,29 @@ function recClicks(X,Y){
  finally{S=keep}}
  
 
-function load(){
- try{const v=localStorage.getItem('dh_lang');if(v&&L[v])return v}catch(e){}
- const nl=String((navigator.languages&&navigator.languages[0])||navigator.language||'').toLowerCase(); /* 저장된 언어가 없으면 브라우저 언어로 시작: 전체 태그(zh-tw) → 앞부분(zh) 순서로 찾고, 없으면 영어 */
- for(const k of [nl,nl.split('-')[0]])if(k&&L[k])return k;
- return L.en?'en':'ko'}
+/* 이 기기에서 쓸 언어 후보: own 저장해 둔 것 · nav 브라우저 언어(전체 태그 zh-tw → 앞부분 zh 차례) */
+function langWants(){
+ let own='';try{own=localStorage.getItem('dh_lang')||''}catch(e){}
+ const tag=String((navigator.languages&&navigator.languages[0])||navigator.language||'').toLowerCase();
+ return{own,nav:[tag,tag.split('-')[0]].filter(Boolean)}}
+/* 시작 언어: 저장된 언어 → 브라우저 언어 → 영어 */
+function load(){const w=langWants();return[w.own,...w.nav].find(k=>L[k])||(L.en?'en':'ko')}
 function save(){try{localStorage.setItem('dh_lang',S.lang)}catch(e){}}
-function needL2(){ /* 시작 언어가 lang.js(기본 18개)에 없어 추가 언어일 수 있으면 true. lang2.js의 언어 코드는 모두 지역 없는 짧은 코드라서 load()와 같은 순서(저장된 언어 → 브라우저 언어의 전체 태그 → 앞부분)로 보면 됨 */
- try{const v=localStorage.getItem('dh_lang');if(v)return !L[v]}catch(e){}
- const nl=String((navigator.languages&&navigator.languages[0])||navigator.language||'').toLowerCase();
- const c=[nl,nl.split('-')[0]].filter(Boolean);
- return c.length>0&&!c.some(k=>L[k])}
+/* 시작 언어가 lang.js(기본 18개)에 없어 추가 언어일 수 있으면 true. lang2.js의 언어 코드는 모두 지역 없는 짧은 코드라서 load()와 같은 후보로 보면 됨 */
+function needL2(){const w=langWants();return w.own?!L[w.own]:w.nav.length>0&&!w.nav.some(k=>L[k])}
+/* 판 상태 S: mode 처음 설정('setup')·훈수('play') · tool 고른 도구 · xs ✕ hs ! bs ○ fs ★ 처음 표시한 칸 · sh 표시 되돌리기 · obs 누른 기록(앞 n0개는 처음 설정) · os 처음부터 빈칸 · cl 처음에 닫혀 있던 칸
+   rec 추천 칸 · sel 결과를 고르는 칸 · fb 덜 어긋나는 칸을 대신 추천(확률 fbp, 확실하면 sure) · imp 안 맞는 까닭 · busy 계산 중 · t0 시작 · t1 끝 · sent 보낸 기보 · ov 언어 창 q 찾는 글 pg 쪽 */
 let S;
 function init(){S={lang:S?S.lang:load(),ov:false,q:'',pg:0,sh:[],mode:'setup',tool:'x',xs:new Set(),hs:new Set(),bs:new Set(),os:new Set(),fs:new Set(),obs:[],n0:0,rec:null,sel:null,t0:0,t1:0,sent:''}}
 init();
+/* 물어볼 ! 칸이 없으면 다음 추천을 냄 */
 function go(){if(!pend().length)hint()}
+/* 처음 설정에서 표시한 ★·!를 기록의 첫머리로 */
+const firstObs=(fs,hs)=>{const F=[...fs];return F.map(i=>({i,k:'f',F:[]})).concat([...hs].map(i=>({i,k:'h',F})))};
+/* 훈수 시작: 처음 설정(S의 ✕·!·○·★)을 판으로 바꿈. obs = 처음 설정 기록 n0개 + (이어하는 판이면) 그 뒤 기록, t0 = 시작한 때 */
+function startPlay(obs,n0,t0){
+ S.cl=C.map((_,i)=>i).filter(i=>state(i)=='c');S.os=new Set(S.bs);
+ S.obs=obs;S.n0=n0;S.mode='play';S.t0=t0}
 
 /* ===== 이어하기(저장·복원): 처음 설정(x·!·○·★)과 그 뒤의 착수·답변 기록을 저장하고, 복원하면 같은 순서로 다시 쌓음. 퍼센트는 복원 뒤에 다시 계산 ===== */
 const SAVE_KEY='dh_game'; /* 저장 기한 없음: 끝난 판·처음부터 누른 판은 저장본이 자동으로 지워짐 */
@@ -103,41 +110,37 @@ function packObs(){ /* 처음 설정 이후의 착수 기록 저장용: obs끼�
   if(o.fo)p.fo=ix.has(o.fo)?ix.get(o.fo):-1;
   if(o.k=='t'&&o.r)p.r=ix.has(o.r)?ix.get(o.r):-1;
   return p})}
+/* 지금 판의 저장본. 표시한 것이 없거나 끝난 판이면 null(이어하지 않음). 처음 설정과 그 뒤의 착수·답변 기록을 그대로 담아, 복원하면 같은 순서로 다시 쌓여서 되돌리기도 됨 */
+function packGame(){
+ const play=S.mode=='play';
+ if(play?found().length>=3:!(S.xs.size||S.hs.size||S.bs.size||S.fs.size))return null;
+ const d={v:play?SAVE_V:1,t:Date.now(),m:S.mode,x:[...S.xs],h:[...S.hs],b:[...S.bs],f:[...S.fs]};
+ return play?{...d,o:packObs(),e:Date.now()-S.t0}:d}
 function saveGame(){
+ try{const d=packGame();if(d)localStorage.setItem(SAVE_KEY,JSON.stringify(d));else localStorage.removeItem(SAVE_KEY)}catch(e){}}
+/* 저장본 검사: 칸 번호 목록인가 */
+const cellsOk=a=>Array.isArray(a)&&a.every(i=>Number.isInteger(i)&&i>=0&&i<42);
+/* 저장본 검사: 기록 한 줄이 맞나. 참조(답 뒤집기 t의 r, 질문의 fo)는 기록 all 안의 번호 */
+function obsOk(o,all){
+ const at=n=>Number.isInteger(n)&&n>=0&&n<all.length;
+ if(!['b','h','f','r','t'].includes(o.k)||!cellsOk([o.i]))return false;
+ if(o.k=='t')return at(o.r)&&all[o.r].k==='r';
+ return cellsOk(o.F)&&(o.fo==null||at(o.fo))&&(o.q===undefined||cellsOk(o.q))}
+/* packObs의 반대: 저장된 기록을 검사하고 번호로 적어 둔 참조를 다시 객체로 이어 처음 설정 기록 뒤에 붙임. 하나라도 이상하면 null */
+function unpackObs(d){
+ if(!Array.isArray(d.o))return null;
+ const more=d.o.map(p=>({...p})),all=firstObs(new Set(d.f),new Set(d.h)).concat(more);
+ if(!more.every(o=>obsOk(o,all)))return null;
+ for(const o of more)if(o.k=='t')o.r=all[o.r];else if(o.fo!=null)o.fo=all[o.fo];
+ return all}
+function restoreGame(){ /* 저장본이 있으면 S에 되살리고 true(이상한 저장본이면 S는 그대로) */
  try{
-  if(S.mode=='play'){
-   if(found().length>=3){localStorage.removeItem(SAVE_KEY);return} /* 끝난 판은 이어하지 않음 */
-   /* 처음 설정(x·!·○·★)과 그 뒤의 착수·답변 기록을 그대로 저장 → 복원하면 같은 순서로 다시 쌓여서 되돌리기도 가능 */
-   localStorage.setItem(SAVE_KEY,JSON.stringify({v:SAVE_V,t:Date.now(),m:'play',x:[...S.xs],h:[...S.hs],b:[...S.bs],f:[...S.fs],o:packObs(),e:Date.now()-S.t0}))}
-  else if(S.xs.size||S.hs.size||S.bs.size||S.fs.size)
-   localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,t:Date.now(),m:'setup',x:[...S.xs],h:[...S.hs],b:[...S.bs],f:[...S.fs]}));
-  else localStorage.removeItem(SAVE_KEY)
- }catch(e){}}
-function restoreGame(){ /* 저장본이 있으면 S에 되살리고 true */
- try{
-  const j=localStorage.getItem(SAVE_KEY);if(!j)return false;
-  const d=JSON.parse(j);
-  if(!d)return false;
-  const ok=a=>Array.isArray(a)&&a.every(i=>Number.isInteger(i)&&i>=0&&i<42);
-  if(!ok(d.x)||!ok(d.h)||!ok(d.b)||!ok(d.f)||d.f.length>3)return false;
-  if(d.v===1&&d.m=='setup'){
-   S.xs=new Set(d.x);S.hs=new Set(d.h);S.bs=new Set(d.b);S.fs=new Set(d.f);return true}
-  if(d.v!==SAVE_V||d.m!=='play'||!Array.isArray(d.o))return false;
-  const xs=new Set(d.x),hs=new Set(d.h),bs=new Set(d.b),fs=new Set(d.f);
-  const F0=[...fs],base=F0.map(i=>({i,k:'f',F:[]})).concat([...hs].map(i=>({i,k:'h',F:F0}))); /* 처음 설정에서 만들어지는 기록: 훈수 시작 때와 같은 방식 */
-  const all=base.concat(d.o.map(p=>({...p}))),n=all.length;
-  for(let k=base.length;k<n;k++){const o=all[k];
-   if(!o||typeof o.k!=='string'||o.k.length!==1||!'bhfrt'.includes(o.k)||!Number.isInteger(o.i)||o.i<0||o.i>=42)return false;
-   if(o.k=='t'){if(!Number.isInteger(o.r)||o.r<0||o.r>=n||all[o.r].k!=='r')return false}
-   else{if(!ok(o.F))return false;
-    if(o.fo!=null&&!(Number.isInteger(o.fo)&&o.fo>=0&&o.fo<n))return false;
-    if(o.q!==undefined&&!ok(o.q))return false}}
-  for(let k=base.length;k<n;k++){const o=all[k]; /* 번호로 저장해 둔 참조를 다시 객체로 연결 */
-   if(o.k=='t')o.r=all[o.r];else if(o.fo!=null)o.fo=all[o.fo]}
-  S.xs=xs;S.hs=hs;S.bs=bs;S.fs=fs;S.os=new Set(bs);
-  S.cl=C.map((_,i)=>i).filter(i=>!xs.has(i)&&!hs.has(i)&&!bs.has(i)&&!fs.has(i)); /* 처음 설정 때 안 열려 있던 칸 */
-  S.obs=all;S.n0=base.length;S.mode='play';
-  S.t0=Date.now()-(Number.isFinite(d.e)&&d.e>0?d.e:0); /* 닫혀 있던 시간은 빼고, 플레이한 시간만 이어서 셈 */
+  const d=JSON.parse(localStorage.getItem(SAVE_KEY));
+  if(!d||![d.x,d.h,d.b,d.f].every(cellsOk)||d.f.length>3)return false;
+  const setup=d.v===1&&d.m=='setup',obs=!setup&&d.v===SAVE_V&&d.m==='play'?unpackObs(d):null;
+  if(!setup&&!obs)return false;
+  S.xs=new Set(d.x);S.hs=new Set(d.h);S.bs=new Set(d.b);S.fs=new Set(d.f);
+  if(obs)startPlay(obs,obs.length-d.o.length,Date.now()-(Number.isFinite(d.e)&&d.e>0?d.e:0)); /* 닫혀 있던 시간은 빼고, 플레이한 시간만 이어서 셈 */
   return true
  }catch(e){return false}}
 /* ===== /이어하기 ===== */
@@ -173,73 +176,97 @@ function pct(p){
 const SHOW_W=(()=>{try{const q=new URLSearchParams(location.search).get('w');if(q==='1')localStorage.setItem('dh_w','1');else if(q==='0')localStorage.removeItem('dh_w');return localStorage.getItem('dh_w')==='1'}catch(e){return false}})();
 function shownP(A){if(!A||SHOW_W)return A?A.p:null;const cf=cands(),N=cf.length,ni=Array(42).fill(0);for(const t of cf){ni[t[0]]++;ni[t[1]]++;ni[t[2]]++}
  const op=opened();return ni.map((v,x)=>op.has(x)||!N?0:v/N)}
-function render(){
- const t=L[S.lang],play=S.mode=='play',A=play?analyze():null,PQ=play?pend():[],DP=shownP(A);
+/* 지금 판에서 화면에 보일 것을 한 번에 셈: t 문구 · play 훈수 중 · A 분석 · p 칸마다 보일 확률(top = 가장 높은 것, 칸 색의 기준) · ask 유지되는지 물어볼 ! 칸 · odd 서로 안 맞아 빨간 테두리로 보일 칸들 */
+function viewOf(){
+ const play=S.mode=='play',A=play?analyze():null,p=shownP(A);
+ return{t:L[S.lang],play,A,p,top:A&&A.N?Math.max(...p,.01):1,ask:play?pend()[0]:undefined,odd:play&&S.imp?S.imp.cells:A&&!A.N&&!S.sure?conflict():[]}}
+
+/* 칸 모양(상태마다): fill 채움 · line 테두리 · w 테두리 굵기 · tx 글자 · ink 글자 색 · size 글자 크기 · bold 글자 굵기(없으면 700). 게임 화면처럼 열린 빈칸·!·✕ = 어두운 칸, 당첨 = 밝은 금색 + 점무늬 + 검은 별, 아직 안 연 칸 = 금색(확률이 높을수록 진하게) */
+const DARK={fill:'url(#gC)',line:'#4a4a52',w:1.2},CELL={
+ c:{fill:'#ffb300',line:'#15120c',w:1.5},
+ o:DARK,
+ x:{...DARK,tx:'✕',ink:'#8a8a90',size:11},
+ h:{...DARK,tx:'!',ink:'#f7c23a',size:21,bold:900},
+ f:{fill:'url(#gF)',line:'#ffd25a',w:2.2,tx:'★',ink:'#1a1300',size:17}};
+const NUM={ink:'#fff',size:10,more:' font-family="Rajdhani,system-ui,sans-serif" stroke="#000" stroke-width="2.2" stroke-linejoin="round" paint-order="stroke"'}; /* 확률 숫자: 흰 굵은 글씨 + 검은 외곽선 */
+const BD_DEFS='<defs>'+
+ '<radialGradient id="gC" cx=".5" cy=".55" r=".62"><stop offset="0" stop-color="#0f0f11"/><stop offset=".55" stop-color="#151518"/><stop offset=".85" stop-color="#1f1f23"/><stop offset="1" stop-color="#2a2a2f"/></radialGradient>'+
+ '<radialGradient id="gF"><stop offset="0" stop-color="#fff0a8"/><stop offset=".55" stop-color="#ffc63a"/><stop offset="1" stop-color="#e0901a"/></radialGradient>'+
+ '<pattern id="pD" width="2.4" height="2.4" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.2" r=".45" fill="#5a3a08" fill-opacity=".28"/></pattern>'+
+ '</defs>';
+/* 가운데가 (x, y)인 육각형의 꼭짓점들. k = 크기 배율. 칸 사이에 틈이 있게 조금 작음(게임 화면처럼) */
+const HEX=[[0,-21.4],[18.6,-10.7],[18.6,10.7],[0,21.4],[-18.6,10.7],[-18.6,-10.7]];
+const hexAt=(x,y,k)=>HEX.map(p=>(x+p[0]*k).toFixed(1)+','+(y+p[1]*k).toFixed(1)).join(' ');
+/* 칸 i의 그림: 육각형 → 당첨이면 점무늬 → 바깥 테두리(고른 칸·물어볼 칸 하늘색, 추천 칸 흰색) → 글자(안 연 칸은 확률) */
+function cellSvg(i,v){
+ const q=C[i],x=q.x*40+20,y=q.r*34.64+23,s=state(i),m=CELL[s],pts=hexAt(x,y,1),num=s=='c'&&v.A&&v.A.N;
+ const ring=S.sel===i||v.ask===i?'#4fc3f7':S.rec===i?'#fff':'',w=num?NUM:m,tx=num?pct(v.p[i]):m.tx;
+ return`<polygon data-i="${i}" points="${pts}" fill="${m.fill}" fill-opacity="${num?.18+.82*v.p[i]/v.top:1}" stroke="${m.line}" stroke-width="${m.w}"${v.odd.includes(i)?' style="stroke:#ef4444;stroke-width:3.5"':''}/>`
+  +(s=='f'?`<polygon points="${pts}" fill="url(#pD)" pointer-events="none"/>`:'')
+  +(ring?`<polygon points="${hexAt(x,y,1.07)}" fill="none" stroke="${ring}" stroke-width="2.4" pointer-events="none"/>`:'')
+  +(tx===undefined?'':`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${w.size}" font-weight="${w.bold||700}" fill="${w.ink}"${w.more||''} pointer-events="none">${tx}</text>`)}
+
+const say=(t,k)=>t[k]||L.en[k]; /* 문구 하나(그 언어에 아직 없으면 영어) */
+const names=(t,cells)=>cells.map(i=>LB(t,i)).join(' · '); /* 칸 이름들 */
+const ansBtn=(a,label,on)=>`<button${on?' class="p"':''} data-a="${a}">${label}</button>`; /* 안내 칸의 답 단추. on = 금색 */
+const STOP='.。।։።།។။۔',FIRST=new RegExp('^[^'+STOP+']*['+STOP+']\\s*'),STOP1=new RegExp('(['+STOP+'])\\s*'); /* 문장 끝 부호 · 첫 문장 · 첫 문장 끝 */
+const IMP_SAY={many:'need4',noplace:'nopl',fin3:'fin3'}; /* 안 맞는 까닭(S.imp.k) → 문구 이름 */
+/* 추천 안내: 칸과 확률 → (맞는 배치가 없어 덜 어긋나는 칸을 대신 추천했으면 그 말) → 되돌리기 안내 → 누르는 법 */
+function recHtml(v){
+ const t=v.t,odd=S.fb&&!S.sure?`<div class="nt">${say(t,'fbn')}${v.odd.length?': '+names(t,v.odd):''}</div>`:'';
+ return F(t.rec,{c:LB(t,S.rec),p:pct(S.fb?S.fbp:v.p[S.rec])})+odd+oops(t)+`<div class="nt2">${LBRK(t.tip1.replace(FIRST,''))}</div>`}
+/* 누른 칸의 결과 고르기. 남은 후보에서 나올 수 없는 결과(빈칸/느낌표/당첨) 단추는 숨김 */
+function pickHtml(t){
+ const oc=outcomes(S.sel);
+ return`<b>${LB(t,S.sel)}</b> — ?<div class="row eq">${['b','h','f'].filter(k=>!oc||oc.has(k)).map(k=>ansBtn(k,t[k],k=='f')).join('')}${ansBtn('cancel','✕')}</div>`}
+/* 안내 칸 글: 앞에서부터 처음 맞는 것 하나 */
+function msgHtml(v){
+ const t=v.t;
+ if(!v.play)return LBRK(t.tip0)+`<div class="st">${say(t,'st').replace(STOP1,'$1<br>')}</div>`;
+ if(S.busy)return t.calc;
+ if(v.ask!==undefined)return`<b>${LB(t,v.ask)}</b> — ${say(t,'qn')}<div class="row eq">${ansBtn('Q:b',t.b)}${ansBtn('Q:h',t.h,1)}</div>`+oops(t);
+ if(S.imp)return F(say(t,IMP_SAY[S.imp.k]),{n:S.imp.n})+(v.odd.length?`<div class="nt2">${names(t,v.odd)}</div>`:'');
+ if(found().length==3)return t.done+oops(t);
+ if(S.sel!=null)return pickHtml(t);
+ if(v.A.N==0&&!S.fb)return LBRK(t.bad)+(v.odd.length?`<div class="nt2">${say(t,'badc')}: ${names(t,v.odd)}</div>`:'');
+ return S.rec!=null&&S.rec>=0?recHtml(v):LBRK(t.tip1)}
+/* 처음 설정의 도구 줄 */
+const toolHtml=t=>Object.entries({x:'✕',h:'!',b:'○ '+t.b,f:'★ '+t.f}).map(([k,label])=>`<button data-a="T:${k}"${S.tool==k?' class="p"':''}>${label}</button>`).join('');
+
+function render(){ /* 화면 그리기: 머리·단추 글 → 판 → 안내 → 누른 수 → 도구 줄 → 언어 창 */
+ const v=viewOf(),t=v.t;
  document.documentElement.lang=S.lang;
  ti.textContent=t.t;lg.textContent='🌐 '+t.lang;bh.textContent=t.hint;bu.textContent=t.undo;br.textContent=t.reset;
- const pm=A&&A.N?Math.max(...DP,.01):1;let g='';const CF=(play&&S.imp)?S.imp.cells:(A&&!A.N&&!S.sure)?conflict():[];
- C.forEach((q,i)=>{
-  const cx=q.x*40+20,cy=q.r*34.64+23,s=st=state(i),sw=21.4,w=18.6; /* 칸 사이 틈 (게임 화면처럼) */
-  /* 게임 화면과 같은 규칙: 아직 안 연 칸 = 주황 테두리 + 점무늬 금색 빛(처음엔 전부 이 모양), 열린 빈칸·!·✕ = 어두운 칸, 당첨 = 밝은 금색 + 검은 별 */
-  let F='#ffb300',K='#15120c',KW=1.5,tx='',tc='#2a1a00',to=1,fs=14,dot=0,fo=1; /* 숫자 칸: 예전 디자인(평평한 금색, 확률 높을수록 진하게) */
-  if(s=='x'){F='url(#gC)';K='#4a4a52';KW=1.2;dot=0;tx='✕';tc='#8a8a90';fs=11}
-  else if(s=='o'){F='url(#gC)';K='#4a4a52';KW=1.2;dot=0}
-  else if(s=='h'){F='url(#gC)';K='#4a4a52';KW=1.2;dot=0;tx='!';tc='#f7c23a';fs=21}
-  else if(s=='f'){F='url(#gF)';K='#ffd25a';KW=2.2;dot=1;tx='★';tc='#1a1300';fs=17}
-  else if(A&&A.N){tx=pct(DP[i]);tc='#fff';fo=.18+.82*DP[i]/pm} /* 확률 숫자: 흰 굵은 글씨 + 검은 외곽선 */
-  const pts=[[0,-sw],[w,-sw/2],[w,sw/2],[0,sw],[-w,sw/2],[-w,-sw/2]].map(p=>(cx+p[0]).toFixed(1)+','+(cy+p[1]).toFixed(1)).join(' ');
-  g+=`<polygon data-i="${i}" class="${S.rec===i?'rec':''}" points="${pts}" fill="${F}" fill-opacity="${fo}" stroke="${K}" stroke-width="${KW}"${CF.includes(i)?' style="stroke:#ef4444;stroke-width:3.5"':''}/>`;
-  if(dot)g+=`<polygon points="${pts}" fill="url(#pD)" pointer-events="none"/>`;
-  const ring=S.sel===i||PQ[0]===i?1.6:S.rec===i?2.4:0; /* 바깥 테두리: 내가 선택한 칸은 하늘색, 추천 칸은 흰색 */
-  if(ring)g+=`<polygon points="${[[0,-sw],[w,-sw/2],[w,sw/2],[0,sw],[-w,sw/2],[-w,-sw/2]].map(p=>(cx+p[0]*1.07).toFixed(1)+','+(cy+p[1]*1.07).toFixed(1)).join(' ')}" fill="none" stroke="${S.sel===i||PQ[0]===i?'#4fc3f7':'#fff'}" stroke-width="${S.sel===i||PQ[0]===i?2.4:ring}" pointer-events="none"/>`;
-  if(tx!=='')g+=`<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${s=='c'?10:fs}" font-weight="${s=='h'?900:700}" fill="${tc}" fill-opacity="${to}"${s=='c'?' font-family="Rajdhani,system-ui,sans-serif" stroke="#000" stroke-width="2.2" stroke-linejoin="round" paint-order="stroke"':''} pointer-events="none">${tx}</text>`});
- bd.innerHTML='<defs>'+
-  '<radialGradient id="gC" cx=".5" cy=".55" r=".62"><stop offset="0" stop-color="#0f0f11"/><stop offset=".55" stop-color="#151518"/><stop offset=".85" stop-color="#1f1f23"/><stop offset="1" stop-color="#2a2a2f"/></radialGradient>'+
-  '<radialGradient id="gO"><stop offset="0" stop-color="#e4d8a4"/><stop offset=".45" stop-color="#c9b273"/><stop offset=".78" stop-color="#9a6c20"/><stop offset="1" stop-color="#c47612"/></radialGradient>'+
-  '<radialGradient id="gF"><stop offset="0" stop-color="#fff0a8"/><stop offset=".55" stop-color="#ffc63a"/><stop offset="1" stop-color="#e0901a"/></radialGradient>'+
-  '<pattern id="pD" width="2.4" height="2.4" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.2" r=".45" fill="#5a3a08" fill-opacity=".28"/></pattern>'+
-  '</defs>'+g;
- let m;
- if(!play)m=LBRK(t.tip0)+`<div class="st">${(t.st||L.en.st).replace(/([.。।։።།។။۔])\s*/,'$1<br>')}</div>`;
- else if(S.busy)m=t.calc;
- else if(PQ.length)m=`<b>${LB(t,PQ[0])}</b> — ${t.qn||L.en.qn}<div class="row eq"><button data-a="Q:b">${t.b}</button><button class="p" data-a="Q:h">${t.h}</button></div>`+oops(t);
- else if(S.imp)m=F(t[{many:'need4',noplace:'nopl',fin3:'fin3'}[S.imp.k]]||L.en[{many:'need4',noplace:'nopl',fin3:'fin3'}[S.imp.k]],{n:S.imp.n})+(CF.length?`<div class="nt2">${CF.map(i=>LB(t,i)).join(' · ')}</div>`:'');
- else if(found().length==3)m=t.done+oops(t);
- else if(S.sel!=null){
-  const oc=outcomes(S.sel),can=k=>!oc||oc.has(k); /* 남은 후보에서 나올 수 없는 결과(빈칸/느낌표/당첨) 버튼은 숨김 */
-  m=`<b>${LB(t,S.sel)}</b> — ?<div class="row eq">${can('b')?`<button data-a="b">${t.b}</button>`:''}${can('h')?`<button data-a="h">${t.h}</button>`:''}${can('f')?`<button class="p" data-a="f">${t.f}</button>`:''}<button data-a="cancel">✕</button></div>`}
- else if(A.N==0&&!S.fb)m=LBRK(t.bad)+(CF.length?`<div class="nt2">${t.badc||L.en.badc}: ${CF.map(i=>LB(t,i)).join(' · ')}</div>`:'');
- else if(S.rec!=null&&S.rec>=0){m=F(t.rec,{c:LB(t,S.rec),p:S.fb?pct(S.fbp):pct(DP[S.rec])})+(S.fb&&!S.sure?`<div class="nt">${t.fbn||L.en.fbn}${CF.length?': '+CF.map(i=>LB(t,i)).join(' · '):''}</div>`:'')+oops(t)+`<div class="nt2">${LBRK(t.tip1.replace(/^[^.。।։።།។။۔]*[.。।։።།។။۔]\s*/,''))}</div>`}
- else m=LBRK(t.tip1);
- msg.innerHTML=m;msg.dir=cn.dir=LRTL.includes(S.lang)?'rtl':'ltr';
- cn.textContent=play?F(t.n,{a:clicks(),b:found().length}):'';
- tl.hidden=play;
- if(!play)tl.innerHTML=['x','h','b','f'].map(k=>`<button data-a="T:${k}"${S.tool==k?' class="p"':''}>${k=='x'?'✕':k=='h'?'!':k=='b'?'○ '+t.b:'★ '+t.f}</button>`).join('');
+ bd.innerHTML=BD_DEFS+C.map((_,i)=>cellSvg(i,v)).join('');
+ msg.innerHTML=msgHtml(v);msg.dir=cn.dir=LRTL.includes(S.lang)?'rtl':'ltr';
+ cn.textContent=v.play?F(t.n,{a:clicks(),b:found().length}):'';
+ tl.hidden=v.play;if(!v.play)tl.innerHTML=toolHtml(t);
  ov.hidden=!S.ov;
  if(!S.ov)ov.innerHTML='';
- else{if(!ov.firstChild)buildLg();fillLg()}
- saveGame();
-}
+ else{if(!ov.firstChild)buildLg();fillLg()}}
+/* 판이 바뀐 뒤: 그리고 → 저장하고 → 끝난 판이면 기록을 보냄 */
+function update(){render();saveGame();track()}
 
-function tap(i){
- if(S.mode=='play'&&pend().length)return;
- if(S.mode=='play'&&S.fb&&i===S.rec){S.sel=i;return}
- if(S.mode=='setup'){
-  const tl=S.tool,M={x:S.xs,h:S.hs,b:S.bs,f:S.fs},has=M[tl].has(i);
-  if(tl=='f'&&!has&&S.fs.size>=3)return;
-  S.sh.push([[...S.xs],[...S.hs],[...S.bs],[...S.fs]]);
-  S.xs.delete(i);S.hs.delete(i);S.bs.delete(i);S.fs.delete(i);
-  if(!has)M[tl].add(i);
- }else{const s=state(i);
-  if((s=='o'||s=='h')&&lastR(i)){S.obs.push({i,k:'t',r:lastR(i)});S.rec=null}
-  else if(s=='o'&&!S.obs.some(o=>o.i==i)){S.obs.push({i,k:'h',F:found(),manual:true});S.rec=null}
-  else if(s=='h'&&S.obs.some(o=>o.i==i&&o.manual)){
-   S.obs=S.obs.filter(o=>!(o.i==i&&(o.manual||o.k=='r'))&&!(o.k=='t'&&o.r&&o.r.i==i));S.rec=null}
-  else if(s=='c'){
-   if(found().length>=3)return; /* 당첨 3개를 다 찾은 뒤에는 빈 칸 탭을 무시 (클릭 수가 늘어나지 않게) */
-   const oc=outcome(i); /* 남은 후보 전부에서 결과가 같으면(당첨 100% / 느낌표 확정 / 빈칸 확정) 묻지 않고 바로 입력 */
-   if(oc){addObs(i,oc);S.rec=null;S.sel=null}
-   else S.sel=i}}}
+/* 처음 설정에서 칸을 누름: 고른 도구로 표시하고, 이미 그 표시면 지움(당첨은 셋까지) */
+function markCell(i){
+ const M={x:S.xs,h:S.hs,b:S.bs,f:S.fs},all=Object.values(M),has=M[S.tool].has(i);
+ if(S.tool=='f'&&!has&&S.fs.size>=3)return;
+ S.sh.push(all.map(s=>[...s])); /* 되돌리기용으로 앞 모습을 쌓아 둠 */
+ all.forEach(s=>s.delete(i));
+ if(!has)M[S.tool].add(i)}
+/* 훈수 중에 칸을 누름: 닫힌 칸은 결과를 적고(하나로 정해져 있으면 묻지 않음), 열린 빈칸·!는 잘못 적은 것을 바꿈 */
+function tapCell(i){
+ if(pend().length)return;
+ if(S.fb&&i===S.rec){S.sel=i;return}
+ const s=state(i),r=lastR(i);
+ if((s=='o'||s=='h')&&r){S.obs.push({i,k:'t',r});S.rec=null}
+ else if(s=='o'&&!S.obs.some(o=>o.i==i)){S.obs.push({i,k:'h',F:found(),manual:true});S.rec=null}
+ else if(s=='h'&&S.obs.some(o=>o.i==i&&o.manual)){
+  S.obs=S.obs.filter(o=>!(o.i==i&&(o.manual||o.k=='r'))&&!(o.k=='t'&&o.r&&o.r.i==i));S.rec=null}
+ else if(s=='c'&&found().length<3){ /* 당첨 3개를 다 찾은 뒤에는 빈 칸 탭을 무시 (클릭 수가 늘어나지 않게) */
+  const oc=outcome(i); /* 남은 후보 전부에서 결과가 같으면(당첨 100% / 느낌표 확정 / 빈칸 확정) 묻지 않고 바로 입력 */
+  if(oc){addObs(i,oc);S.rec=null;S.sel=null}
+  else S.sel=i}}
 
 function autoFinish(){ /* 남은 당첨이 전부 100% 확정이면 자동으로 당첨 처리하고 완료(클릭 수에도 반영) */
  if(S.mode!=='play')return;
@@ -251,43 +278,53 @@ function autoFinish(){ /* 남은 당첨이 전부 100% 확정이면 자동으로
   if(sure.length!==k)return; /* 100% 칸 수 = 남은 당첨 수 일 때만 */
   addObs(sure[0],'f')}}
 
-/* 추천 내기: 표에 있는 수·100% 칸은 바로(부른 쪽이 이어서 render), 표에 없는 수만 웹 워커가 계산하고 그동안 "계산 중" */
+/* 추천 내기: 표에 있는 수·100% 칸은 바로(부른 쪽이 이어서 update), 표에 없는 수만 웹 워커가 계산하고 그동안 "계산 중" */
 function hint(){S.sel=null;S.rec=null;S.fb=false;S.sure=false;S.imp=null;S.busy=false;
  try{autoFinish();S.rec=openRec();
   if(S.rec==null&&found().length<3&&cands().length&&sureRec()<0){S.busy=true;
    rollRecAsync(typeof priorW!=='undefined'?priorW:null).then(r=>{S.rec=r}).catch(e=>{console.error(e);S.rec=deepRec()})
-    .then(()=>{S.busy=false;render();track()});return}
+    .then(()=>{S.busy=false;update()});return}
   if(S.rec==null)S.rec=deepRec();
-  if(found().length>=3){if(!cands().length)S.imp={k:'fin3',cells:visH()}}
-  else if(S.rec<0&&!cands().length){S.imp=impossible();const f=S.imp?null:fallback();if(f){S.rec=f.i;S.fb=true;S.fbp=f.p;S.sure=!!f.sure}}}
+  if(!cands().length&&(found().length>=3||S.rec<0))noFit()}
  catch(e){console.error(e);S.rec=-1;S.busy=false}} /* 계산 시작 중 예외가 나면 대기 상태를 풀어서 "계산 중"에서 멈추지 않게 함 */
-function act(a){
- if(a=='lang'){S.ov=true;S.q='';S.pg=0;ov.innerHTML='';loadL2(()=>{if(S.ov&&document.getElementById('lgb'))fillLg()})} /* 추가 언어가 아직 안 왔으면 받는 대로 목록을 다시 채움 */
- else if(a=='ovx')S.ov=false;
- else if(a.startsWith('pg:'))S.pg+=+a.slice(3);
- else if(a.startsWith('T:'))S.tool=a.slice(2);
- else if(a.startsWith('L:')){S.lang=a.slice(2);S.ov=false;save()}
- else if(a=='hint'){
+/* 누른 기록에 맞는 배치가 하나도 없을 때: 안 맞는 까닭(imp)을 찾고, 까닭을 못 짚으면 가장 덜 어긋나는 칸을 대신 추천(fb) */
+function noFit(){
+ if(found().length>=3){S.imp={k:'fin3',cells:visH()};return}
+ S.imp=impossible();const f=S.imp?null:fallback();
+ if(f){S.rec=f.i;S.fb=true;S.fbp=f.p;S.sure=!!f.sure}}
+/* 고른 칸(S.sel)의 결과를 적고 다음 추천 */
+function setResult(k){if(S.sel!=null){addObs(S.sel,k);S.sel=null;S.rec=null;go()}}
+/* 단추마다 하는 일(data-a="이름" 또는 "이름:값") */
+const ACT={
+ lang(){S.ov=true;S.q='';S.pg=0;ov.innerHTML='';loadL2(()=>{if(S.ov&&document.getElementById('lgb'))fillLg()})}, /* 언어 창 열기. 추가 언어가 아직 안 왔으면 받는 대로 목록을 다시 채움 */
+ ovx(){S.ov=false},
+ pg(n){S.pg+=+n},
+ L(k){S.lang=k;S.ov=false;save()},
+ T(k){S.tool=k},
+ hint(){
   if(S.mode=='play'&&pend().length)return;
-  if(S.mode=='setup'){S.cl=C.map((_,i)=>i).filter(i=>state(i)=='c');const F0=[...S.fs];S.os=new Set(S.bs);S.obs=F0.map(i=>({i,k:'f',F:[]})).concat([...S.hs].map(i=>({i,k:'h',F:F0})));S.n0=S.obs.length;S.mode='play';S.t0=Date.now()}
-  hint()}
- else if(a=='undo'){
+  if(S.mode=='setup'){const o=firstObs(S.fs,S.hs);startPlay(o,o.length,Date.now())}
+  hint()},
+ undo(){
   let again=false; /* 첫 설정 이후(훈수 모드)에서 한 수를 되돌린 경우에만 훈수를 자동으로 다시 계산 */
   if(S.mode=='play'){if(S.obs.length>S.n0){undoObs();again=true}else{S.obs=[];S.mode='setup'}}
-  else if(S.sh.length){const p=S.sh.pop();S.xs=new Set(p[0]);S.hs=new Set(p[1]);S.bs=new Set(p[2]);S.fs=new Set(p[3])}
+  else if(S.sh.length)[S.xs,S.hs,S.bs,S.fs]=S.sh.pop().map(a=>new Set(a));
   S.rec=null;S.sel=null;S.imp=null;
-  if(again)go()} /* 되돌린 뒤 ! 질문이 남아 있으면 go()가 훈수를 건너뛰고 질문을 먼저 보여줌 */
- else if(a=='reset'){const l=S.lang;init();S.lang=l}
- else if(a=='cancel')S.sel=null;
- else if(a.startsWith('Q:')){answer(a=='Q:h');go()}
- else if('bhf'.includes(a)&&S.sel!=null){addObs(S.sel,a);S.sel=null;S.rec=null;go()}}
-document.onclick=e=>{const el=e.target.closest('[data-a],[data-i]');if(!el)return;if(S.busy)return; /* 계산 중에는 입력을 받지 않음 */
+  if(again)go()}, /* 되돌린 뒤 ! 질문이 남아 있으면 go()가 훈수를 건너뛰고 질문을 먼저 보여줌 */
+ reset(){init()},
+ cancel(){S.sel=null},
+ Q(k){answer(k=='h');go()}, /* !가 유지되는지 답 */
+ b(){setResult('b')},h(){setResult('h')},f(){setResult('f')}};
+document.onclick=e=>{const el=e.target.closest('[data-a],[data-i]');if(!el||S.busy)return; /* 계산 중에는 입력을 받지 않음 */
  if(el.id=='ov'&&e.target!==el)return; /* 오버레이 안쪽(입력창·빈 공간) 클릭은 닫지 않음, 어두운 배경만 닫기 */
- if(el.dataset.i!==undefined){const n=S.obs.length;tap(+el.dataset.i);if(S.mode=='play'&&S.obs.length!=n)go()}else act(el.dataset.a);render();track()};
+ if(el.dataset.i===undefined){const[k,v]=el.dataset.a.split(':');ACT[k](v)}
+ else if(S.mode=='setup')markCell(+el.dataset.i);
+ else{const n=S.obs.length;tapCell(+el.dataset.i);if(S.obs.length!=n)go()}
+ update()};
 document.addEventListener('input',e=>{if(e.target.id=='lq'){S.q=e.target.value;S.pg=0;fillLg()}});
 function boot(){ /* 저장된 판이 있으면 이어서 시작 (! 질문이 남아 있으면 질문부터). 저장본 때문에 시작이 실패하면 저장본을 버리고 새로 시작 */
- try{restoreGame();if(S.mode=='play')go();render();track()}
- catch(e){console.error(e);try{localStorage.removeItem(SAVE_KEY)}catch(_){}const l=S.lang;init();S.lang=l;render()}
+ try{restoreGame();if(S.mode=='play')go();update()}
+ catch(e){console.error(e);try{localStorage.removeItem(SAVE_KEY)}catch(_){}init();render()}
  finally{updStart()}}
 /* ── 새 버전 자동 적용: index.html이 부르는 파일 주소마다 버전 번호(?v=, tools/page/ver.js)가 있어 옛 파일과 새 파일이 섞이지 않음.
    서버의 index.html을 캐시 없이 읽어 그 번호가 이 화면을 연 번호(PAGE_VER)나 받은 파일의 버전(APP_VER)과 다르면 → 새 index.html과 거기 적힌 파일을 다시 받아 브라우저 저장본을 덮어쓴 뒤 새로고침.
