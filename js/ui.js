@@ -22,7 +22,7 @@ const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가
 const REC_URL='https://script.google.com/macros/s/AKfycbw_6H2IjYti4RM224PFnpQDknAGaF9g0Rjkel9GvOr---5WEJZzPMIOpIhhqGJShp1QqA/exec';
 const REC_MIN_MS=10000;
 /* 기록에 함께 보내는 것: 사용 버전(학습 판 수-APP_REV), 기기 ID(이 브라우저에 저장한 무작위 6자), IP 코드(IP를 해시한 짧은 값, IP 원본은 보내지 않음) */
-const APP_REV='0009'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 올린 뒤 node tools/page/ver.js(파일 주소의 번호). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
+const APP_REV='0010'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 올린 뒤 node tools/page/ver.js(파일 주소의 번호). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
 const APP_VER=(typeof PRIOR_EXPO!=='undefined'?Math.max(...PRIOR_EXPO):0)+'-'+APP_REV; /* 예: 1107-0002 (master.sh가 모델을 다시 맞추면 앞 숫자가 자동으로 바뀜) */
 const DEV_ID=(()=>{try{let v=localStorage.getItem('dh_dev');if(!v){v=Math.random().toString(36).slice(2,8);localStorage.setItem('dh_dev',v)}return v}catch(e){return ''}})();
 let IP_CODE='',CC='';
@@ -157,6 +157,8 @@ function langList(){
   if(L[k].lang.toLowerCase().includes(ql))return 2;
   return 9};
  return base.map((k,i)=>[rk(k),i,k]).filter(a=>a[0]<9).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(a=>a[2])}
+/* 지금 언어가 있는 쪽(언어 창을 열 때 그 쪽부터 보여 줌). 추가 언어는 늘 뒤에 붙으니 목록이 나중에 채워져도 자리가 그대로임 */
+function langPage(){return Math.max(0,Math.floor(langList().indexOf(S.lang)/LPG))}
 function buildLg(){
  ov.innerHTML='<div class="lgl"><div class="lgh">Enter your country code to find your language.<br>e.g. Korean: KR or KOR</div><input id="lq" type="text" placeholder="KR / KOR" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><div class="lgg" id="lgb"></div><div class="lpg"><button data-a="pg:-1" id="lpp">◀</button><span id="lpi"></span><button data-a="pg:1" id="lpn">▶</button></div></div>'}
 function fillLg(){
@@ -296,7 +298,7 @@ function noFit(){
 function setResult(k){if(S.sel!=null){addObs(S.sel,k);S.sel=null;S.rec=null;go()}}
 /* 단추마다 하는 일(data-a="이름" 또는 "이름:값") */
 const ACT={
- lang(){S.ov=true;S.q='';S.pg=0;ov.innerHTML='';loadL2(()=>{if(S.ov&&document.getElementById('lgb'))fillLg()})}, /* 언어 창 열기. 추가 언어가 아직 안 왔으면 받는 대로 목록을 다시 채움 */
+ lang(){S.ov=true;S.q='';S.pg=langPage();ov.innerHTML='';loadL2(()=>{if(S.ov&&document.getElementById('lgb'))fillLg()})}, /* 언어 창을 지금 언어가 있는 쪽으로 열기. 추가 언어가 아직 안 왔으면 받는 대로 목록을 다시 채움 */
  ovx(){S.ov=false},
  pg(n){S.pg+=+n},
  L(k){S.lang=k;S.ov=false;save()},
