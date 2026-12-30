@@ -9,7 +9,7 @@ button.p{background:#ffb300;color:#1a1300;font-weight:700}
 .row{display:flex;gap:8px;margin:10px 0}
 .row button{flex:1}
 .row button.p{flex:2}
-.row.eq button,.row.eq button.p{flex:1 1 0;min-width:0}
+.row.eq button,.row.eq button.p{flex:1 1 0;min-width:min-content}
 svg{width:100%;height:auto;display:block;touch-action:manipulation}
 polygon{cursor:pointer}
 #msg{min-height:4.6em;background:#1f1a10;border-radius:10px;padding:10px 12px}
@@ -20,7 +20,10 @@ polygon{cursor:pointer}
 small{color:#a39880}
 .lb{white-space:nowrap}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:flex-start;justify-content:center;padding-top:3vh;z-index:9}#ov[hidden]{display:none}#tl[hidden]{display:none}
-#tl button{flex:1 1 0;min-width:0;padding:11px 4px;white-space:nowrap}
+/* 두 줄 모두 폭을 똑같이 나누되 글(아래 줄은 가장 긴 낱말)보다 좁아지지 않음: 전에는 긴 언어에서 글이 넘쳐 화면이 옆으로 밀렸음(2026-12-31 Duet) */
+#tl button{flex:1 1 0;min-width:max-content;padding:11px 4px;white-space:nowrap}
+@media(max-width:400px){.row.eq button{padding:11px 6px}}
+@media(max-width:340px){#tl{gap:4px}#tl button{padding:11px 2px}.row.eq{gap:4px}.row.eq button{padding:11px 3px}}
 .lgl{display:flex;flex-direction:column;gap:8px;width:min(90vw,360px);max-height:94vh;overflow-y:auto}.lgg{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:44px;align-content:start;min-height:460px;gap:8px}.lgl button{font-size:15px;line-height:1.3;padding:0 6px}
 html[lang=ko] #msg{word-break:keep-all}#msg{overflow-wrap:break-word}
 .lgh{color:#a39880;font-size:13px;line-height:1.4;text-align:center;direction:ltr}
