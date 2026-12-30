@@ -114,6 +114,9 @@ runAll([
     { name: '시작: 영어로 바로 시작하고 추가 언어는 뒤에서', want: 'en', lang2: 'late', more: async (p, go) => { eq(await p.evaluate(() => [typeof L.ca, document.querySelectorAll('#bd [data-i]').length]), ['undefined', 42], '[추가 언어, 판의 칸]'); go(); if (!await wait(p, () => typeof L.ca !== 'undefined')) return '추가 언어를 안 받음'; } },
     { name: '시작: 저장된 추가 언어(ca)면 그 파일을 먼저 받고 시작', saved: 'ca', want: 'ca' },
     { name: '시작: 브라우저가 추가 언어(uk-UA)', locale: 'uk-UA', want: 'uk' },
+    { name: '시작: 추가 언어로 옮긴 태국어(th-TH)는 폰 언어대로 열림', locale: 'th-TH', want: 'th' },
+    { name: '시작: 저장해 둔 폴란드어는 그대로 이어짐', saved: 'pl', want: 'pl' },
+    { name: '시작: 1쪽으로 온 루마니아어(ro-RO)는 추가 언어를 안 기다림', locale: 'ro-RO', want: 'ro', lang2: 'late' },
     { name: '시작: 브라우저가 기본 언어(fr-CA)면 추가 언어를 안 기다림', locale: 'fr-CA', want: 'fr', lang2: 'late' },
     { name: '시작: 저장된 추가 언어인데 파일을 못 받으면 영어로라도 시작', saved: 'ca', want: 'en', lang2: 0 },
     { name: '창: 추가 언어가 늦게 와도 목록이 채워지고, 국가 코드로 찾아 고르면 바뀌고 저장됨', want: 'en', lang2: 'late', more: async (p, go) => {
