@@ -11,10 +11,10 @@ function loadL2(cb){
  if(cb)L2cb.push(cb);
  if(L2===2){L2cb.splice(0).forEach(f=>f());return}
  if(L2===1)return;
- L2=1;const s=document.createElement('script');s.src='js/lang2.js?v='+APP_VER;
- s.onload=()=>{L2=2;mergeLC2();L2cb.splice(0).forEach(f=>{try{f()}catch(e){console.error(e)}})};
- s.onerror=()=>{L2=0;L2cb.splice(0).forEach(f=>{try{f()}catch(e){console.error(e)}})}; /* 못 받아도 시작은 함(다음에 언어 창을 열 때 다시 시도) */
- document.head.appendChild(s)}
+ L2=1;const src='js/lang2.js?v='+APP_VER;
+ if(document.readyState==='loading'&&document.currentScript){document.write('<script src="'+src+'" onload="l2End(2)" onerror="l2End(0)"><\/script>');return} /* 쪽을 읽는 중(추가 언어로 시작)이면 그 자리에서 받음: 나중에 붙이면 쪽 끝(#page-end)까지 읽어 빈 판이 먼저 칠해짐(2026-12-31 Duet) */
+ const s=document.createElement('script');s.src=src;s.onload=()=>l2End(2);s.onerror=()=>l2End(0);document.head.appendChild(s)}
+function l2End(ok){L2=ok;if(ok)mergeLC2();L2cb.splice(0).forEach(f=>{try{f()}catch(e){console.error(e)}})} /* 다 받음(2)·못 받음(0): 못 받아도 시작은 함(다음에 언어 창을 열 때 다시 시도) */
 const LRTL=['ar','he','fa','prs','ps','ug','yi','ckb','sd','ur','dv']; /* 오른쪽→왼쪽 언어: 안내 메시지·하단 카운트 방향 */
 const LBRK=s=>s.replace(/([。།។။])\s*(?=\S)|([.।։።۔])\s+(?=\S)/g,(m,a,b)=>(a||b)+'<br>'); /* 문장 끝 부호: . 。 । ։ ። ། ។ ။ ۔  (공백 없이 이어지는 3.5 같은 숫자는 끊지 않도록 . । ։ ። ۔ 는 뒤에 공백이 있을 때만) */
 const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가 언어는 2페이지부터 */
@@ -22,7 +22,7 @@ const LPG=18; /* 한 페이지 개수: 기존 언어 18개가 1페이지, 추가
 const REC_URL='https://script.google.com/macros/s/AKfycbw_6H2IjYti4RM224PFnpQDknAGaF9g0Rjkel9GvOr---5WEJZzPMIOpIhhqGJShp1QqA/exec';
 const REC_MIN_MS=10000;
 /* 기록에 함께 보내는 것: 사용 버전(학습 판 수-APP_REV), 기기 ID(이 브라우저에 저장한 무작위 6자), IP 코드(IP를 해시한 짧은 값, IP 원본은 보내지 않음) */
-const APP_REV='0010'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 올린 뒤 node tools/page/ver.js(파일 주소의 번호). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
+const APP_REV='0015'; /* 화면·기록 코드를 고칠 때마다 올리는 네 자리 번호(Apps Script가 숫자 네 자리만 받음. 새 시즌/갱신은 0001부터, 이후 0002…). 올린 뒤 node tools/page/ver.js(파일 주소의 번호). 바뀌면 열린 페이지가 자동으로 새 버전을 받음 */
 const APP_VER=(typeof PRIOR_EXPO!=='undefined'?Math.max(...PRIOR_EXPO):0)+'-'+APP_REV; /* 예: 1107-0002 (master.sh가 모델을 다시 맞추면 앞 숫자가 자동으로 바뀜) */
 const DEV_ID=(()=>{try{let v=localStorage.getItem('dh_dev');if(!v){v=Math.random().toString(36).slice(2,8);localStorage.setItem('dh_dev',v)}return v}catch(e){return ''}})();
 let IP_CODE='',CC='';
@@ -326,7 +326,8 @@ document.onclick=e=>{const el=e.target.closest('[data-a],[data-i]');if(!el||S.bu
 document.addEventListener('input',e=>{if(e.target.id=='lq'){S.q=e.target.value;S.pg=0;fillLg()}});
 function boot(){ /* 저장된 판이 있으면 이어서 시작 (! 질문이 남아 있으면 질문부터). 저장본 때문에 시작이 실패하면 저장본을 버리고 새로 시작 */
  try{restoreGame();if(S.mode=='play')go();update()}
- catch(e){console.error(e);try{localStorage.removeItem(SAVE_KEY)}catch(_){}init();render()}
+ catch(e){console.error(e);if(document.getElementById('scrErr'))return; /* 화면 파일을 못 받은 것(오류 상자가 떠 있음)이면 저장본 탓이 아니라 그대로 둠: 다시 열면 이어짐(2026-12-31 Duet) */
+  try{localStorage.removeItem(SAVE_KEY)}catch(_){}init();render()}
  finally{updStart()}}
 /* ── 새 버전 자동 적용: index.html이 부르는 파일 주소마다 버전 번호(?v=, tools/page/ver.js)가 있어 옛 파일과 새 파일이 섞이지 않음.
    서버의 index.html을 캐시 없이 읽어 그 번호가 이 화면을 연 번호(PAGE_VER)나 받은 파일의 버전(APP_VER)과 다르면 → 새 index.html과 거기 적힌 파일을 다시 받아 브라우저 저장본을 덮어쓴 뒤 새로고침.
